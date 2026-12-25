@@ -11,7 +11,7 @@ window.Mend = function (blank) {
 
   function info(v) {
     const b = blank.info(), o = obj(v), r = like(b, o); r.photo = pic(o.photo); r.orig = pic(o.orig); r.stats = stats(o.stats, b.stats); r.color = hex(o.color, b.color); r.pz = num(o.pz, 60, 400, 100); r.px = num(o.px, -100, 100, 0); r.py = num(o.py, -100, 100, 0);
-    if (!Graphics.FORMS[r.form] || !Object.prototype.hasOwnProperty.call(Graphics.FORMS, r.form)) r.form = b.form; r.spots = arr(o.spots).filter((s) => typeof s === 'string'); return r;
+    if (!Graphics.FORMS[r.form] || !Object.prototype.hasOwnProperty.call(Graphics.FORMS, r.form)) r.form = b.form; r.spots = arr(o.spots).filter((s) => typeof s === 'string'); r.also = arr(o.also).filter((s) => typeof s === 'string' && s).map((s) => s.slice(0, 30)).slice(0, 2); r.college = /^(19|20)\d\d$/.test(r.college) ? r.college : ''; return r;
   }
   function track(t) {
     if (!t || typeof t !== 'object') return null; const three = (l) => arr(l).filter((k) => Array.isArray(k) && k.length >= 3 && k.slice(0, 3).every(fin)), keys = three(t.keys).sort((a, b) => a[0] - b[0]); if (keys.length < 2) return null;

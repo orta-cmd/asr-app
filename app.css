@@ -514,3 +514,27 @@ body:has(.dock:not([hidden])) #ask { display: none; }
 .planline em { font-style: normal; font-weight: 600; font-size: 15px; color: var(--gold2); white-space: nowrap; }
 /* The coaches card leads the landing page: it is the selling point. */
 .card.hire.lead { margin-bottom: 14px; border-color: rgba(243,220,160,.5); background: linear-gradient(150deg, rgba(214,172,78,.2), rgba(214,172,78,.06)); } .card.hire.lead { margin-top: 0; } .card.hire.lead .av { background: var(--gold2); box-shadow: none; } .card.hire.lead .av svg { color: #111; }
+/* Birthday: three boxes you type into, month, day, year. */
+.f.bday { cursor: default; } .b3 { display: flex; align-items: center; gap: 2px; padding-right: 12px; } .b3 i { font-style: normal; color: var(--t3); }
+.f .b3 input { width: 3.1em; padding: 0 4px; text-align: center; font-variant-numeric: tabular-nums; } .f .b3 input#jby { width: 4.4em; }
+/* A row that opens a picker, like Also plays. */
+.f.fpick { width: 100%; text-align: left; font: inherit; color: inherit; } .f.fpick b { font-weight: 400; padding: 0 18px 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .f.fpick b.dim { color: var(--t3); }
+.pl em { font-style: normal; display: block; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: #7a5a10; margin-top: 2px; }
+.qset .pl.big2:has(em) { flex-direction: column; }
+/* Back arrow in the editor's top bar, beside the logo. */
+.bar .logo { display: inline-flex; align-items: center; gap: 4px; } .bar .logo svg { width: 24px; height: 24px; color: var(--gold2); flex: none; }
+/* Price screen: gold tinted glass, with the text turned up. */
+.sheet:has(.buy) { background: radial-gradient(120% 60% at 50% 0%, rgba(226,186,95,.26), rgba(226,186,95,0) 70%), linear-gradient(170deg, rgba(255,236,190,.12), rgba(255,255,255,.03) 260px), rgba(22,19,12,.82); box-shadow: inset 0 1px 0 rgba(255,226,150,.45), var(--rim); }
+.buy h2 { font-size: 28px; letter-spacing: -.02em; color: #fff; } .buy > .sub { color: rgba(255,255,255,.86); }
+.buy .tier, .buy .once { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.2); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.16); transition: background-color .2s, border-color .2s, box-shadow .2s; }
+.buy .tier span { color: rgba(255,255,255,.8); font-weight: 600; } .buy .tier b, .buy .once b { color: #fff; } .buy .tier small { color: rgba(255,255,255,.72); }
+.buy .tier[aria-pressed="true"], .buy .once { background: linear-gradient(160deg, rgba(240,200,110,.4), rgba(150,104,30,.24)); border-color: rgba(240,204,120,.95); box-shadow: inset 0 1px 0 rgba(255,236,180,.55), 0 10px 30px -12px rgba(226,186,95,.6); }
+.buy .tier[aria-pressed="true"] span { color: #ffe6ab; } .buy .tier[aria-pressed="true"] b, .buy .once b { color: #fff; text-shadow: 0 1px 14px rgba(240,200,110,.55); } .buy .tier[aria-pressed="true"] small { color: rgba(255,255,255,.9); } .buy .tier[aria-pressed="true"] .fnd { color: #ffe6ab; }
+.buy .gets li { color: #fff; font-weight: 500; } .buy .gets li svg, .buy .gets li::before { color: #f0c86e; }
+.buy .ways { background: rgba(255,236,190,.07); border-color: rgba(240,204,120,.3); }
+.buy .way[aria-pressed="true"] { background: rgba(240,204,120,.26); box-shadow: inset 0 0 0 1px rgba(240,204,120,.8); color: #ffe6ab; } .buy .way b, .buy .way[aria-pressed="true"] b { color: #fff; }
+.buy > .note { color: rgba(255,255,255,.8); }
+.buy .solo { border-color: rgba(240,204,120,.35); background: rgba(255,236,190,.06); } .buy .solo em { color: #f0c86e; font-style: normal; font-weight: 700; }
+/* Editor: a plain Back button in the top bar. */
+.bar .logo.text { gap: 2px; }
+.buy .once { padding: 16px 18px; border-radius: 22px; } .buy .once span { color: rgba(255,255,255,.85); }
