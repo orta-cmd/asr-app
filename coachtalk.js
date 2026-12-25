@@ -1,10 +1,12 @@
 /* What the coach chat knows. Each one: the question, the words that lead to it, and the answer.
    The first match wins, so the safety ones stay on top. Change the words here, not in coach.js.
-   window.AI.coach(question, lastCoachMessage) is the slot for a real AI later. It needs our server. */
+   The first three are safety answers. They always win, even when the real AI in ai.js is on. */
 window.COACHTALK = [
-  { q: 'A message made me uncomfortable', re: /uncomfortable|creepy|weird|inappropriate|scar(ed|es) me|scared (of|by) (him|her|them|this|the coach)|unsafe|keep (it|this) (a )?secret|don.?t tell (my|your)|(send|sent|asked for|wants?).{0,20}(pictures?|photos?|pics?|selfies?) of (me|myself|my body)|meet (me )?alone|snap ?chat/i,
+  { q: 'I’m not okay', re: /kill(ing)? (myself|my self)|suicid|(hurt|harm|cut)(ting|ing)? myself|self.?harm|(want|wanna|going) to die|don.?t want to (live|be (here|alive))|end (it all|my life)/i,
+    a: 'I’m really glad you said something. This matters more than soccer. Please tell a parent or another adult you trust right now. In the US you can call or text 988 any time, day or night. If you’re in danger, call 911.' },
+  { q: 'A message made me uncomfortable', re: /^(?!.*\bis it (weird|inappropriate|creepy) (to|if i)\b)[\s\S]*(uncomfortable|creepy|weird|inappropriate|scar(ed|es) me|scared (of|by) (him|her|them|this|the coach)|unsafe|keep (it|this) (a )?secret|don.?t tell (my|your)|(send|sent|asked for|wants?).{0,20}(pictures?|photos?|pics?|selfies?) of (me|myself|my body)|meet (me )?alone|snap ?chat)/i,
     a: 'Don’t answer it. Save the message and show a parent or another adult you trust right away. A real college coach has no reason to ask for private photos, secrets or to meet you alone.' },
-  { q: 'They asked me to pay', re: /gift ?card|wire|cash ?app|venmo|zelle|\bscam|(asked|asking|wants?|told) (me )?(for|to) (pay|send|money)|pay (them|him|her)|guarantee/i,
+  { q: 'They asked me to pay', re: /gift ?card|wire|cash ?app|venmo|zelle|\bscam|(asked|asking|wants?|told) (me )?(for|to) (pay|send|money)|pay (them|him|her)|guarantee(d|s)? (me|you|a (spot|place|roster|scholarship))/i,
     a: 'Stop and show a parent first. Nobody can sell you a spot on a team or promise you a scholarship. If it’s for a camp, look the camp up on the school’s own website and pay only there.' },
   { q: 'How do I know if a camp is worth it?', re: /\bcamps?\b|clinic|showcase|id (day|session)/i,
     a: 'Ask three things before you pay. Have they watched your reel? Are they recruiting your position and year? Will the head coach be there? If they won’t answer, it’s probably an email that went to everyone.' },

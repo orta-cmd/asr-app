@@ -10,6 +10,7 @@ window.LEGAL = {
     ['What your parent sees', 'If you’re under 18, your parent can see your progress, your goal and your messages with coaches. They can’t write or send anything as you.'],
     ['Your photos and screenshots', 'You choose each one. Screenshots of coach emails are read on your phone and are not uploaded.'],
     ['Other companies', 'Payments go through a payment company, so we never see your card. Fonts and the picture reading tools load from the internet. YouTube or Vimeo loads when you play a reel from there. Those companies can see your internet address, like any website can.'],
+    ...(window.ADVICE_URL ? [['AI answers', 'If you turn on AI in Advice, your question, the recent chat, the coach’s message and your player details (first name, position, year, team, state, grades, stats, size and games) go through our server to Anthropic, the company that makes Claude, to write your answer. Your last name, photo and videos are never sent, and we take out emails, phone numbers and links. Our server doesn’t save your questions. Anthropic may keep them for a while under its own rules. You can turn AI off in Advice at any time. If you’re under 18, ask a parent before you turn it on.']] : []),
     ['Your age', 'You need to be 13 or older. We check your birthday when you sign up and don’t keep it.'],
     ['Deleting it', 'Open your account and tap Delete my account. Everything on this device is erased right away. Emails you already sent to coaches stay in their inbox.']
   ] },
