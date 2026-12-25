@@ -16,7 +16,7 @@ window.LEGAL = {
   terms: { title: 'Terms', parts: [
     ['Your videos', 'Your clips and your finished reel are yours. Only add clips, photos and music you’re allowed to use.'],
     ['Emailing coaches', 'Tell the truth about your stats and grades. Don’t spam. We can’t promise a coach will answer or make you an offer.'],
-    ['Reply help', 'The camp check and the replies we write for you are a best guess. Read them before you send anything.'],
+    ['Recruiting advice', 'The camp check and the replies we write for you are a best guess. Read them before you send anything.'],
     ['What you pay for', 'The highlight video is one payment for up to 3 exports. Monthly plans renew every month until you cancel. You can cancel anytime and keep the plan until the month ends.'],
     ['If you’re under 18', 'Ask a parent before you buy anything.'],
     ['XP and the free ASR recruitment shirt', 'All Star Reelz gives the shirt. It’s one shirt for each 10,000 XP, for real activity only. XP has no cash value. Nothing to buy. Apple is not a sponsor and is not involved in any way.'],

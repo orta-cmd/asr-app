@@ -24,13 +24,13 @@ window.HELP = {
     ] },
     { name: "Emailing coaches", questions: [
       ["Do coaches see my email address?", "Yes. Emails go out from your own Gmail or Outlook, so coaches reply right to your inbox."],
-      ["What is Smart Sender?", "It sends your emails when coaches are likely at their desks. That means weekdays during work hours, never on a big holiday like Christmas. They go out one at a time, spaced out the way a person would send them. Each coach gets a real, personal email from your own address, and you never look like a mailing list. Go to Messages to see what’s on the way or stop it."],
+      ["What is Smart Sender?", "It sends your emails when coaches are likely at their desks. That means weekdays during work hours, never on a big holiday like Christmas. They go out one at a time, spaced out the way a person would send them. Each coach gets a real, personal email from your own address, and you never look like a mailing list. Go to Advice to see what’s on the way or stop it."],
       ["What do coaches get?", "Your email, your player profile and your reel, made out to that coach."],
       ["How do I add my game schedule?", "Open your Profile and tap Your games. Add each game or showcase with the date and place. The next ones go in every coach email, and old ones drop off by themselves."],
       ["Can coaches see my GPA or test scores?", "Only if you turn them on in your profile. They’re hidden until you do."],
-      ["A coach wrote back. What now?", "Go to Messages and add a screenshot of the chat, or ask a question. We tell you if it looks real, what they want, and write a reply you can change."],
-      ["Can the app see if a coach answered?", "No. We never read your inbox, so check your email. When a coach writes back, add a screenshot in Messages."],
-      ["Is this camp email really about me?", "Add the email in Messages. We check if it looks like it went to a lot of players."]
+      ["A coach wrote back. What now?", "Go to Advice and add a screenshot of the chat, or ask a question. We tell you if it looks real, what they want, and write a reply you can change."],
+      ["Can the app see if a coach answered?", "No. We never read your inbox, so check your email. When a coach writes back, add a screenshot in Advice."],
+      ["Is this camp email really about me?", "Add the email in Advice. We check if it looks like it went to a lot of players."]
     ] },
     { name: "Fixing a problem", questions: [
       ["My clip won’t add. What do I do?", "Save the clip to your phone first, then add it from there. If it still won’t open, the file may be damaged, so download it again."],

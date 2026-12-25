@@ -23,7 +23,7 @@ window.Team = function (A) {
     const r = mine().clips.length, p = path(), m = coach.mail();
     return [
       { t: 'Create your account', s: 'Done', ok: true, go: () => go('account') }, p[1],
-      { t: 'Link your email', s: m.from ? 'Linked' : 'Gmail or Outlook', ok: !!m.from, go: () => coach.account('home'), btn: 'Link your email' },
+      { t: 'Link your email', s: m.from ? (m.from === 'outlook' ? 'Outlook linked' : 'Gmail linked') : 'Gmail or Outlook not linked', ok: !!m.from, go: () => coach.account('home'), btn: 'Link your email' },
       { t: 'Start your reel', s: p[0].ok || r ? p[0].s : 'Add your first clip', ok: p[0].ok || r > 0, go: p[0].go, btn: 'Start your reel' }
     ];
   }
