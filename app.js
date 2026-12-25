@@ -991,7 +991,7 @@
     addEventListener('hashchange', () => {
       if (making()) { if (location.hash !== '#' + screen) { history.pushState(null, '', '#' + screen); toast('Still making your video. Tap Cancel to stop.'); } return; }   // the back button can't lose an export
       if (openTracker) openTracker(() => {}); [...SHEETS].forEach((f) => { try { f(); } catch (e) { console.error(e); } }); $$('.veil').forEach((n) => n.remove()); show(location.hash.slice(1)); });
-    const at = location.hash.slice(1); show(at || (signed() ? 'home' : P.acct ? 'login' : 'join'));   // new here? The account comes first, then the tour
+    const at = location.hash.slice(1); show(at || (signed() || !P.acct ? 'home' : 'login'));   // new here? The welcome page comes first, with Sign up one tap away
   }
   window.ASR = { get state() { return P; }, get cur() { return cur; }, track, exportReel, fileUrl };
   start();
