@@ -48,9 +48,9 @@ window.Ask = function (A) {
   }
 
   const b = document.createElement('button'); b.id = 'ask'; b.setAttribute('aria-label', 'Help'); b.textContent = '?'; b.hidden = true; document.body.append(b);
-  let at = '', y = 0; b.onclick = () => open(at);
-  // It slips away while they scroll down and comes back when they scroll up.
-  addEventListener('scroll', () => { if (Math.abs(scrollY - y) < 8) return; b.classList.toggle('off', scrollY > y && scrollY > 60); y = scrollY; }, { passive: true });
-  function place(name) { at = name; y = 0; const lux = document.body.classList.contains('lux'); b.hidden = !lux || HIDE.includes(name) || (name === 'home' && !(state().acct && state().acct.in)); b.classList.remove('off'); }
-  return { place, find };
+  let at = ''; b.onclick = () => open(at);
+  // It sits beside the page title, so it never covers anything. On a computer it's in the side menu instead.
+  function place(name) { at = name; const h = $('#view .head'); b.hidden = HIDE.includes(name) || !h || document.body.classList.contains('bench') || (name === 'home' && !(state().acct && state().acct.in)); if (!b.hidden) h.append(b); else document.body.append(b); }
+  new MutationObserver(() => { if (!b.isConnected && at) place(at); }).observe($('#view'), { childList: true });
+  return { place, find, open: () => open(at) };
 };

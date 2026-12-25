@@ -21,7 +21,7 @@
   // Trim points, in seconds of the original file. Older saved clips have none, so they play in full.
   const IN = (c) => c.in || 0, OUT = (c) => c.out || c.dur, LEN = (c) => OUT(c) - IN(c);
   const tracked = (c) => { if (!c.track) return false; const k = c.track.keys, both = Math.min(k[k.length - 1][0], OUT(c)) - Math.max(k[0][0], IN(c)); return both > Math.min(0.4, LEN(c) * 0.3); };
-  const GONE = 'Add this file again to bring it back';
+  const GONE = 'Add this file again to bring it back', AWAY = 'Still saving on your other device', LOST = 'File not found. Add it again.';
   let saveT, last = '', fullTold = false, noteT;
   function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 250); }
   const label = () => (cur === 'sample' ? 'Sample reel' : 'Your reel');
@@ -32,27 +32,28 @@
   const making = () => !!$('.veil.on .ring'), fresh1 = () => { if (stale && !making() && !document.hidden) location.reload(); };
   addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { stale = true; if (document.hasFocus()) fresh1(); } }); addEventListener('focus', fresh1); document.addEventListener('visibilitychange', fresh1);
   // Deleting an account erases everything the app keeps on this device: details, clips, videos and messages.
-  async function wipe() { wiped = true; clearTimeout(saveT); await DB.run('readwrite', (s) => s.clear()).catch(() => {}); try { localStorage.removeItem(KEY); localStorage.removeItem('asr-from'); localStorage.removeItem('asr-team'); } catch (e) { /* storage blocked */ } location.hash = ''; location.reload(); }
+  async function wipe() { wiped = true; clearTimeout(saveT); await DB.run('readwrite', (s) => s.clear()).catch(() => {}); try { localStorage.removeItem(KEY); localStorage.removeItem('asr-from'); if (window.Cloud.on) window.Cloud.forget(); localStorage.removeItem('asr-team'); } catch (e) { /* storage blocked */ } location.hash = ''; location.reload(); }
   function saveNow() {
     if (wiped || stale) return; clearTimeout(saveT); const s = JSON.stringify({ P, cur }); if (s === last) return; const first = !last; last = s;
-    try { localStorage.setItem(KEY, s); if (saveNow.big) { saveNow.big = false; DB.del('state'); } if (!first) saved(true); } catch (e) {
+    try { localStorage.setItem(KEY, s); if (saveNow.big) { saveNow.big = false; DB.del('state'); } if (!first) saved(true); window.Cloud.push(); } catch (e) {
       saveNow.big = true; DB.put('state', s).then((ok) => { saved(ok); if (ok) return; last = ''; if (!fullTold) { fullTold = true; toast('This browser won’t save your work. Keep this page open until you export.'); } });
     }
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
   addEventListener('pagehide', saveNow);
 
+  const here = new Set();   // the files that are on this device
   const DB = {
     open: () => DB.p || (DB.p = new Promise((ok, no) => { const r = indexedDB.open('asr-reel', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => { const d = r.result; d.onclose = () => (DB.p = null); d.onversionchange = () => { d.close(); DB.p = null; }; ok(d); }; r.onerror = () => { DB.p = null; no(r.error); }; r.onblocked = () => { DB.p = null; no(Error('blocked')); }; setTimeout(() => { no(Error('slow')); }, 5000); /* some phones never answer, and the app has to open anyway */ }).catch((e) => { DB.p = null; throw e; })),
     // Phones sometimes drop the connection in the background, so a failed start gets one fresh try. A write only counts once it is really on disk.
     once: (mode, fn) => DB.open().then((d) => new Promise((ok, no) => { const t = d.transaction('f', mode), q = fn(t.objectStore('f')); t.oncomplete = () => ok(q.result); t.onabort = t.onerror = () => no(t.error || q.error || Error('storage')); })),
     run: (mode, fn) => DB.once(mode, fn).catch((e) => { if (e && e.name !== 'InvalidStateError') throw e; DB.p = null; return DB.once(mode, fn); }),
-    put: (k, v) => DB.run('readwrite', (s) => s.put(v, k)).then(() => true, () => false), get: (k) => DB.run('readonly', (s) => s.get(k)).catch(() => null), del: (k) => DB.run('readwrite', (s) => s.delete(k)).catch(() => {})
+    put: (k, v) => DB.run('readwrite', (s) => s.put(v, k)).then(() => { here.add(k); return true; }, () => false), get: (k) => DB.run('readonly', (s) => s.get(k)).catch(() => null), del: (k) => { here.delete(k); return DB.run('readwrite', (s) => s.delete(k)).catch(() => {}); }
   };
   const urls = {};
   function fileUrl(c) {
     if (urls[c.id]) return urls[c.id];
-    const get = c.sample ? fetch('samples/' + c.sample + '.mp4').then((r) => { if (!r.ok) throw Error('missing'); return r.blob(); }) : DB.get(c.id);
+    const get = c.sample ? fetch('samples/' + c.sample + '.mp4').then((r) => { if (!r.ok) throw Error('missing'); return r.blob(); }) : DB.get(c.id).then((b) => { if (b || !window.Cloud.has(c.id)) return b; if (!making()) toast('Getting this clip from your account'); return window.Cloud.get(c.id); });
     return (urls[c.id] = get.then((b) => { if (!b) throw Error('missing'); return URL.createObjectURL(b.type ? b : new Blob([b], { type: 'video/mp4' })); }).catch((e) => { delete urls[c.id]; throw e; }));
   }
 
@@ -84,14 +85,14 @@
     for (const c of R().clips) {
       if (c.poster || c.status !== 'ready') continue;
       const v = mkVideo();
-      try { await load(v, await fileUrl(c), 0.1); if (!c.sample) { c.dur = v.duration; c.aspect = v.videoWidth / v.videoHeight; } c.poster = await poster(v, IN(c) + LEN(c) * 0.4); } catch (e) { c.status = 'bad'; c.why = 'File not found. Add it again.'; }
+      try { await load(v, await fileUrl(c), 0.1); if (!c.sample) { c.dur = v.duration; c.aspect = v.videoWidth / v.videoHeight; } c.poster = await poster(v, IN(c) + LEN(c) * 0.4); } catch (e) { c.status = 'bad'; c.why = LOST; if (!c.sample) marks(); }
       drop(v); save(); if (['clips', 'home', 'track', 'studio'].includes(screen)) paintPosters();
     }
   }
   function paintPosters() { $$('[data-poster]').forEach((n) => { const c = R().clips.find((q) => q.id === n.dataset.poster) || (P.sample && P.sample.clips.find((q) => q.id === n.dataset.poster)); if (c && c.poster && !n.querySelector('img')) { const i = new Image(); i.alt = ''; i.src = c.poster; n.prepend(i); const s = n.querySelector('.spin'); if (s) s.remove(); } }); }
 
   /* ---------- small UI pieces ---------- */
-  const SHEETS = new Set(), forget = (id) => { DB.del(id); const u = urls[id]; delete urls[id]; if (u) u.then((s) => URL.revokeObjectURL(s), () => {}); };
+  const SHEETS = new Set(), forget = (id, stay) => { if (!stay) window.Cloud.drop(id); DB.del(id); const u = urls[id]; delete urls[id]; if (u) u.then((s) => URL.revokeObjectURL(s), () => {}); };
   let toastT; function toast(m) { const n = $('#toast'); n.textContent = m; n.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => n.classList.remove('on'), 3200); }
   function sheet(html, opt) {
     opt = opt || {}; const v = document.createElement('div'), from = document.activeElement; v.className = 'veil';
@@ -145,30 +146,38 @@
     if (signed() && P.acct.view === 'parent') name = ['privacy', 'terms', 'help', 'pthread'].includes(name) ? name : 'parent';   // parents see progress and can read messages, nothing else
     else if (!signed() && (['account', 'parent', 'pthread', 'invite', 'notes', 'studio'].includes(name) || (cur === 'mine' && ['coaches', 'letter', 'inbox', 'thread', 'chat', 'profile', 'games', 'majors', 'setup', 'flyer'].includes(name)))) name = P.acct ? 'login' : 'join';
     const dash = name === 'home' && signed();
-    side = SIDE[name]; leave.splice(0).forEach((f) => { try { f(); } catch (e) { console.error(e); } }); const prev = screen; screen = name; document.body.classList.toggle('lux', !!side || name === 'home'); if (side && prev && !SIDE[prev]) backTo = prev;
+    side = SIDE[name]; leave.splice(0).forEach((f) => { try { f(); } catch (e) { console.error(e); } }); const prev = screen; screen = name; document.body.classList.add('lux', 'look-gold'); document.body.classList.toggle('bench', !side && name !== 'home'); document.body.dataset.at = name; if (side && prev && !SIDE[prev]) backTo = prev;
     const bar = $('#bar'), i = STEPS.findIndex((s) => s[0] === name);
     bar.className = name === 'home' && !dash ? 'clear' : '';
     if (side || dash) {
       bar.innerHTML = `<div class="bar side">${TABS.some((t) => t[0] === name) || (name === 'parent' && P.acct.view === 'parent') ? (dash ? `<button class="round" id="bl" aria-label="Notifications${team.unread() ? ', ' + team.unread() + ' new' : ''}">${ic('bell')}${team.unread() ? '<i></i>' : ''}</button>` : name === 'parent' ? '<span></span>' : `<button class="text" id="bk">${ic('back')}${name === 'studio' ? 'Home' : 'Back'}</button>`) : `<button class="text" id="bk">${ic('back')}Back</button>`}${name === 'hire' ? `<b>${side}</b>` : `<b id="ttl8"><img src="mark.png" alt="${side || 'Home'}"></b>`}${signed() && cur === 'mine' && TABS.some((t) => t[0] === name) || dash ? `<button class="round" id="ac" aria-label="Your account">${myPic()}</button>` : name === 'join' || name === 'login' ? `<button class="tag1 on" id="sw">${name === 'join' ? 'Log in' : 'Sign up'}</button>` : '<span></span>'}</div>`; if ($('#sw', bar)) $('#sw', bar).onclick = () => go(name === 'join' ? 'login' : 'join'); if ($('#ac', bar)) $('#ac', bar).onclick = () => go('account'); if ($('#bl', bar)) $('#bl', bar).onclick = () => go('notes');
       if ($('#bk', bar)) $('#bk', bar).onclick = () => TABS.some((t) => t[0] === name) ? (name !== 'studio' && prev && prev !== name ? history.back() : go('home')) : go(['help', 'privacy', 'terms'].includes(name) && !signed() ? 'home' : UP[name] || backTo);
     } else if (name === 'home' || prev === 'home' || !$('.steps')) {
-      bar.innerHTML = `<div class="bar">${name === 'home' ? '<button class="logo tap" aria-label="All Star Reelz home"><img src="mark.png" alt=""></button>' : `<button class="logo text" id="bk2">${ic('back')}Home</button>`}${name === 'home' ? '<span></span><span class="who"><button class="tag1" id="lg">Log in</button><button class="tag1 on" id="su">Sign up</button></span>' : `<nav class="steps" aria-label="Steps"><i></i>${STEPS.map((s) => `<button data-s="${s[0]}">${s[1]}</button>`).join('')}</nav><span id="sv8">${label()}</span>`}</div>`;
+      bar.innerHTML = `<div class="bar${name === 'home' ? '' : ' ed'}">${name === 'home' ? '<button class="logo tap" aria-label="All Star Reelz home"><img src="mark.png" alt=""></button>' : `<button class="logo text" id="bk2">${ic('back')}Home</button>`}${name === 'home' ? '<span></span><span class="who"><button class="tag1" id="lg">Log in</button><button class="tag1 on" id="su">Sign up</button></span>' : `<nav class="steps" aria-label="Steps"><i></i>${STEPS.map((s) => `<button data-s="${s[0]}">${s[1]}</button>`).join('')}</nav><span id="sv8">${label()}</span>`}</div>`;
       $('.logo', bar).onclick = () => go('home'); if ($('#lg', bar)) $('#lg', bar).onclick = () => go('login'); if ($('#su', bar)) $('#su', bar).onclick = () => go('join'); $$('.steps button', bar).forEach((b) => (b.onclick = () => go(b.dataset.s)));
     }
     $$('.steps button', bar).forEach((b) => (b.dataset.s === name ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
     $$('.steps button', bar).forEach((b) => (b.disabled = !!R().paid && b.dataset.s !== 'export'));
     const pill = $('.steps i', bar); if (pill) pill.style.transform = `translateX(${i * 100}%)`;
-    const v = $('#view'); v.innerHTML = ''; scrollTo(0, 0); tabs(name); team.bg(signed() && cur === 'mine' || dash); screens[name](v); if (ask) ask.place(screen); v.focus({ preventScroll: true });
+    const v = $('#view'); v.innerHTML = ''; scrollTo(0, 0); tabs(name); team.bg(!!side && signed() && cur === 'mine' || dash); screens[name](v); if (ask) ask.place(screen); v.focus({ preventScroll: true });
     save();
   }
   // The four places people come back to, always one tap away. Hidden while writing, replying or working on a clip.
   // Their own photo in the top right corner once they add one.
   const myPic = () => { const p = P.mine.info.photo; return p ? `<img src="${esc(p)}" alt="">` : ic('person'); };
   const TABS = [['home', 'Home', 'home'], ['studio', 'Edit', 'cut'], ['coaches', 'Coaches', 'mail'], ['inbox', 'Advice', 'chat'], ['profile', 'Profile', 'person']];
+  // On a phone these sit in a bar at the bottom. On a computer they're a menu down the left side that's always there, with the rest of the app under it.
+  const HOLDS = { videos: 'studio', letter: 'coaches', majors: 'coaches', thread: 'inbox', chat: 'inbox', games: 'profile', clips: 'studio', track: 'studio', marker: 'studio', edit: 'studio', details: 'studio', export: 'studio' };
+  function rail(name, on) {
+    let n = $('#rail'); if (!n) { n = document.createElement('aside'); n.id = 'rail'; n.setAttribute('aria-label', 'More'); document.body.append(n); }
+    document.body.classList.toggle('rail', on); n.hidden = !on; if (!on) return; const u = team.unread(), a = P.acct, item = (k, i, t, more) => `<button data-r="${k}" ${k === name ? 'aria-current="page"' : ''} title="${t}">${i}<span>${t}</span>${more || ''}</button>`;
+    n.innerHTML = `<button class="rlogo" data-r="home" aria-label="Home"><img src="mark.png" alt="All Star Reelz"></button><div>${item('notes', ic('bell'), 'Notifications', u ? `<em aria-label="${u} new">${u}</em>` : '')}${item('ask', '<i class="rpic q">?</i>', 'Get help')}${item('account', `<i class="rpic">${myPic()}</i>`, esc(a.name || 'Account'))}</div>`;
+    $$('[data-r]', n).forEach((b) => (b.onclick = () => (b.dataset.r === 'ask' ? ask && ask.open() : go(b.dataset.r))));
+  }
   function tabs(name) {
     let n = $('#tabs'); if (!n) { n = document.createElement('nav'); n.id = 'tabs'; n.setAttribute('aria-label', 'Main'); document.body.append(n); }
-    const on = TABS.some((t) => t[0] === name) && (signed() || name !== 'home'), who = name === 'home' ? 'mine' : cur, fresh = P.mail[who].sent.filter((q) => q.fresh).length; n.hidden = !on; document.body.classList.toggle('tabbed', on);
-    if (on) { const at = TABS.findIndex((t) => t[0] === name), from = tabs.at == null ? at : tabs.at; tabs.at = at; n.innerHTML = `<i style="transform:translateX(${from * 100}%)"></i>` + TABS.map((t) => `<button data-t="${t[0]}" ${t[0] === name ? 'aria-current="page"' : ''}>${ic(t[2])}<span>${t[1]}</span>${t[0] === 'inbox' && fresh ? `<em aria-label="${fresh} new">${fresh}</em>` : ''}</button>`).join(''); $$('button', n).forEach((b) => (b.onclick = () => { if (name === 'home') cur = 'mine'; go(b.dataset.t); })); void n.offsetWidth; $('i', n).style.transform = `translateX(${at * 100}%)`; }
+    const on = TABS.some((t) => t[0] === name) && (signed() || name !== 'home'), who = name === 'home' ? 'mine' : cur, fresh = P.mail[who].sent.filter((q) => q.fresh).length, side = signed() && P.acct.view !== 'parent'; n.hidden = !on && !side; document.body.classList.toggle('tabbed', on); rail(name, side);
+    if (on || side) { const here = on ? name : HOLDS[name], at = Math.max(0, TABS.findIndex((t) => t[0] === here)), from = tabs.at == null ? at : tabs.at; tabs.at = at; n.innerHTML = `<i style="transform:translateX(${from * 100}%)"></i>` + TABS.map((t) => `<button data-t="${t[0]}" ${t[0] === here ? 'aria-current="page"' : ''} title="${t[1]}">${ic(t[2])}<span>${t[1]}</span>${t[0] === 'inbox' && fresh ? `<em aria-label="${fresh} new">${fresh}</em>` : ''}</button>`).join(''); $$('button', n).forEach((b) => (b.onclick = () => { if (name === 'home' || !on) cur = 'mine'; go(b.dataset.t); })); void n.offsetWidth; $('i', n).style.transform = `translateX(${at * 100}%)`; }
   }
   const ready = () => R().clips.filter((c) => c.status === 'ready');
   const reelLen = () => G.INTRO + G.OUTRO + (G.spotsOf(R().info).length ? G.SPOTS : 0) + ready().reduce((t, c) => t + LEN(c), 0), over = () => Math.max(0, Math.ceil(reelLen() - MAX_REEL));
@@ -207,16 +216,22 @@
     const keep = cur; cur = 'sample'; needPosters().then(() => {}); cur = keep; paintPosters(); if (n) needPosters();
   };
 
+  // A step with nothing in it yet. Shows a finished reel, so the page is never blank, and one button to get going.
+  function blankStep(root, h, p, btn, to) {
+    const own = cur === 'mine' && P.sample; root.innerHTML = `<div class="screen enter ghost"><div class="head"><h1>${h}</h1><p class="sub">${p}</p></div><button class="btn gold wide" id="gh1">${btn}</button>${own ? exCard() : ''}</div>`; $('#gh1', root).onclick = () => go(to); if (own) exOn(root);
+  }
+  const exCard = () => `<button class="card ex" id="ex1"><div class="pic" data-poster="${P.sample.clips[0].id}"><span class="round">${ic('play')}</span></div><div class="txt"><b>See a finished reel</b><span class="sub">This is how yours can look</span></div></button>`;
+  const exOn = (root) => { $('#ex1', root).onclick = () => { cur = 'sample'; go('export'); }; const keep = cur; cur = 'sample'; needPosters().catch(() => {}); cur = keep; paintPosters(); };
   /* ---------- clips ---------- */
   screens.clips = (root) => {
     const r = R();
     const draw = () => {
       const t = todo().length, ok = ready().length, trim = ready().find((c) => c.long);
       root.innerHTML = `<div class="screen enter"><div class="head"><h1>${r.clips.length ? 'Your clips' : 'Add your clips'}</h1><p class="sub">Long videos are fine, you can trim them here. Your reel plays in this order, so add your best first.</p></div>${ok ? `<div class="rlen ${over() ? 'bad' : ''}"><span><b>${clock(reelLen())}</b> of 5:00</span><small>${over() ? `Trim ${clock(over())} to fit` : '2 to 4 minutes is best'}</small><i><u style="width:${Math.min(100, (reelLen() / MAX_REEL) * 100)}%"></u></i></div>` : ''}${waiting(r).length ? `<div class="test" style="margin-top:18px"><b>Your edits are here.</b> Tap Add clips and pick the same ${waiting(r).length > 1 ? waiting(r).length + ' videos' : 'video'} from your phone.</div>` : ''}
-      <div class="grid">${r.clips.map((c, i) => `<div class="clip"><button class="open" data-i="${i}" ${c.status === 'ready' ? '' : 'disabled'}><div class="thumb" data-poster="${c.id}">${c.status === 'bad' ? '' : '<div class="spin"></div>'}${c.dur ? `<span class="pill">${clock(LEN(c))}</span>` : ''}</div><div class="name">${esc(c.name)}</div>${c.status === 'bad' ? `<div class="state bad">${ic('warn')}${esc(c.why)}</div>` : c.status === 'busy' ? '<div class="state">Getting it ready</div>' : c.long ? '<div class="state ok">Trim it first</div>' : tracked(c) ? `<div class="state ok">${ic('check')}Tracked</div>` : '<div class="state">Ready to track</div>'}</button><button class="more tap" data-m="${i}" aria-label="Options for ${esc(c.name)}">${ic('more')}</button></div>`).join('')}
+      ${r === P.mine ? cloudRow() : ''}<div class="grid${r.clips.length ? '' : ' none'}">${r.clips.map((c, i) => `<div class="clip"><button class="open" data-i="${i}" ${c.status === 'ready' ? '' : 'disabled'}><div class="thumb" data-poster="${c.id}">${c.status === 'bad' ? '' : '<div class="spin"></div>'}${c.dur ? `<span class="pill">${clock(LEN(c))}</span>` : ''}</div><div class="name">${esc(c.name)}</div>${c.status === 'bad' ? `<div class="state bad">${ic('warn')}${esc(c.why)}</div>` : c.status === 'busy' ? '<div class="state">Getting it ready</div>' : c.long ? '<div class="state ok">Trim it first</div>' : tracked(c) ? `<div class="state ok">${ic('check')}Tracked</div>` : '<div class="state">Ready to track</div>'}</button><button class="more tap" data-m="${i}" aria-label="Options for ${esc(c.name)}">${ic('more')}</button></div>`).join('')}
       ${r.clips.length - waiting(r).length < MAX_CLIPS ? `<label class="add file">${ic('plus')}Add clips<input type="file" accept="video/*" multiple aria-label="Add clips"></label>` : ''}</div>
       <div class="from"><div class="lab">Bring clips in from</div><div class="group links"><button id="gd"><span>${ic('cloud')}Google Drive</span>${ic('next')}</button><button id="hudl"><span>${ic('film')}Hudl</span>${ic('next')}</button><button id="veo"><span>${ic('film')}Veo</span>${ic('next')}</button><button id="pst"><span>${ic('undo')}Paste a reel</span>${ic('next')}</button></div></div><div class="from"><div class="lab">Need a hand?</div><div class="group links"><button id="tip"><span>${ic('check')}How to organize your clips</span>${ic('next')}</button><button id="hx"><span>${ic('person')}Hire an expert, ${usd}</span>${ic('next')}</button></div></div></div>
-      <div class="dock"><button class="btn gold" id="cta" ${ok ? '' : 'disabled'}>${!ok ? 'Add a clip to start' : trim ? 'Trim ' + esc(trim.name) : t ? `Track yourself in ${t} clip${t > 1 ? 's' : ''}` : 'Pick your marker'}</button></div>`;
+      <div class="dock" ${ok ? '' : 'hidden'}><button class="btn gold" id="cta" ${ok ? '' : 'disabled'}>${!ok ? 'Add a clip to start' : trim ? 'Trim ' + esc(trim.name) : t ? `Track yourself in ${t} clip${t > 1 ? 's' : ''}` : 'Pick your marker'}</button></div>`; cloudOn();
       paintPosters();
       const inp = $('.add input'); if (inp) { inp.onchange = () => add([...inp.files]); const z = $('.add'); z.ondragover = (e) => { e.preventDefault(); z.classList.add('over'); }; z.ondragleave = () => z.classList.remove('over'); z.ondrop = (e) => { e.preventDefault(); add([...e.dataTransfer.files]); }; }
       $$('.open').forEach((b) => (b.onclick = () => { const c = r.clips[+b.dataset.i]; c.long || tracked(c) ? edit(c) : track(+b.dataset.i); }));
@@ -249,7 +264,7 @@
           c.dur = v.duration; c.aspect = v.videoWidth / v.videoHeight; if (c.dur > MAX_CLIP + 1 && !c.out) { c.in = 0; c.out = MAX_CLIP; c.long = true; }
           c.poster = await poster(v, IN(c) + LEN(c) * 0.4); c.status = 'ready'; delete c.why; delete c.moved; delete c.see; urls[c.id] = Promise.resolve(u);
           // Very large files stay on the phone and are not copied, so they need adding again after a reload. Their tracking is kept.
-          const kept = f.size < 5e8 && DB.put(c.id, f); Promise.resolve(kept).then((ok) => { if (!ok) toast('Big file added. Add it again if you close this page. Your tracking is saved.'); });
+          const kept = f.size < 5e8 && DB.put(c.id, f); Promise.resolve(kept).then((ok) => { if (!ok) toast(window.Cloud.on && signed() ? 'Big file added. Keep the app open while it saves.' : 'Big file added. Add it again if you close this page. Your tracking is saved.'); });
         } catch (e) { c.status = 'bad'; c.why = /slow/.test(e.message) ? 'This video couldn’t be read here' : e.message; if (c.track) c.file = [f.name, f.size]; URL.revokeObjectURL(u); }
         drop(v); if (!r.clips.includes(c)) forget(c.id); save(); if (screen === 'clips' && r === R()) draw();
       }
@@ -259,7 +274,7 @@
 
   /* ---------- track list ---------- */
   screens.track = (root) => {
-    const r = R(), l = ready(), t = todo(), done = l.length - t.length;
+    const r = R(), l = ready(), t = todo(), done = l.length - t.length; if (!l.length) return blankStep(root, 'Nothing to track yet', 'Add a clip first, then come back here.', 'Add clips', 'clips');
     root.innerHTML = `<div class="screen enter"><div class="head"><h1>${!l.length ? 'Nothing to track yet' : t.length ? 'Find yourself' : 'All locked on'}</h1><p class="sub">${!l.length ? 'Add a clip first, then come back here.' : t.length ? `Tap yourself, then hold while the clip plays slowly. ${done} of ${l.length} done.` : 'The marker follows you in every clip.'}</p></div>
     <div class="grid">${l.map((c) => `<div class="clip"><button class="open" data-i="${r.clips.indexOf(c)}"><div class="thumb" data-poster="${c.id}"><div class="spin"></div><span class="pill">${clock(LEN(c))}</span></div><div class="name">${esc(c.name)}</div>${tracked(c) ? `<div class="state ok">${ic('check')}Tracked</div>` : '<div class="state">Ready to track</div>'}</button></div>`).join('')}</div></div>
     <div class="dock"><button class="btn gold">${!l.length ? 'Add clips' : t.length ? 'Track ' + esc(t[0].name) : 'Pick your marker'}</button></div>`;
@@ -409,7 +424,7 @@
   const COLORS = [['Red', '#e3222b'], ['Gold', '#d6ac4e'], ['White', '#f5f5f2'], ['Blue', '#2f7bff'], ['Orange', '#ff7a1a'], ['Pink', '#ff4fa3']];
   screens.marker = (root) => {
     const r = R(), m = r.marker, c = r.clips.find((q) => q.status === 'ready' && tracked(q));
-    if (!c) { root.innerHTML = `<div class="screen enter"><div class="head"><h1>Track a clip first</h1><p class="sub">Then you can see each marker on yourself.</p></div></div><div class="dock"><button class="btn gold">Go to tracking</button></div>`; $('.dock .btn').onclick = () => go('track'); return; }
+    if (!c) return blankStep(root, 'Track a clip first', 'Then you can see each marker on yourself.', ready().length ? 'Go to tracking' : 'Add clips', ready().length ? 'track' : 'clips');
     root.innerHTML = `<div class="screen"><div class="duo enter"><div class="stick"><div class="stage"><canvas role="img" aria-label="Your clip with the marker"></canvas><div class="chip">Zoomed in</div></div></div><div class="panel"><h1>Pick your marker</h1><div>${segHtml([['arrow', 'Arrow'], ['spotlight', 'Spotlight'], ['circle', 'Circle']], m.kind, 'Marker')}</div><div><div class="lab">Color</div><div class="sw">${COLORS.map((q) => `<button data-c="${q[1]}" style="background:${q[1]}" aria-label="${q[0]}" aria-pressed="${q[1] === m.color}"></button>`).join('')}<label aria-label="Any color"><input type="color" value="${m.color}" aria-label="Any color"></label></div></div><label><div class="lab">Size<span id="sz"></span></div><input type="range" min="70" max="160" value="${m.size}" aria-label="Marker size"></label><label id="gp"><div class="lab">Height above your head<span></span></div><input type="range" min="0" max="100" value="${Math.round((m.gap == null ? 0.45 : m.gap) * 100)}" aria-label="Height above your head"></label></div></div></div><div class="dock"><button class="btn gold">Use on all clips</button></div>`;
     const gp = $('#gp', root), gi = $('input', gp), gs = () => { range(gi); $('span', gp).textContent = gi.value < 25 ? 'Close' : gi.value > 70 ? 'High' : 'Normal'; gp.style.display = m.kind === 'arrow' ? '' : 'none'; }; gi.oninput = () => { m.gap = gi.value / 100; gs(); save(); }; gs();
     segOn($('.seg', root), (v) => { m.kind = v; gs(); save(); });
@@ -429,7 +444,7 @@
   const tenth = (s) => Math.max(0, s).toFixed(1) + 's';
   screens.edit = (root) => {
     const r = R(), l = ready();
-    if (!l.length) { root.innerHTML = `<div class="screen enter"><div class="head"><h1>Nothing to edit yet</h1><p class="sub">Add a clip first. Then you can trim it and add zooms here.</p></div></div><div class="dock"><button class="btn gold">Add clips</button></div>`; $('.dock .btn').onclick = () => go('clips'); return; }
+    if (!l.length) return blankStep(root, 'Nothing to edit yet', 'Add a clip first. Then you can trim it and add zooms here.', 'Add clips', 'clips');
     const c = l.find((q) => q.id === editId) || l.find((q) => q.long) || l[0]; editId = c.id; c.fx = c.fx || []; const wasLong = c.long; delete c.long;
     const big = c.dur > 90, span = big ? MAX_CLIP : c.dur; let w0 = big ? E.clamp(IN(c), 0, c.dur - span) : 0, sel = null, job = 0, dead = false;
     root.innerHTML = `<div class="screen"><div class="duo enter"><div class="stick"><div class="stage"><canvas role="img" aria-label="Your clip with effects"></canvas><button class="round play" aria-label="Pause">${ic('pause')}</button></div></div><div class="panel ed">
@@ -848,7 +863,7 @@
   async function lastVideo() { if (cur === 'mine') return go('videos'); const r = R(), b = await DB.get('done-' + cur); if (b) return doneSheet(null, b); r.done = 0; save(); toast('That video isn’t on this device anymore. Export it again.'); if (screen === 'export') show('export'); }
   screens.export = (root) => {
     const r = R(), l = ready(), miss = todo().length, n = left();
-    if (!l.length || !r.info.first) { const a = !l.length; root.innerHTML = `<div class="screen enter"><div class="head"><h1>Almost there</h1><p class="sub">${a ? 'Add at least one clip to see your reel.' : 'Add your name to see your reel.'}</p></div></div><div class="dock"><button class="btn gold">${a ? 'Add clips' : 'Add details'}</button></div>`; $('.dock .btn').onclick = () => go(a ? 'clips' : 'details'); if (r.done) { $('.screen', root).insertAdjacentHTML('beforeend', `<div class="group links" style="margin-top:22px">${again}</div>`); $('#last', root).onclick = lastVideo; $('#anew', root).onclick = fresh; } return; }
+    if (!l.length || !r.info.first) { const a = !l.length; blankStep(root, a ? 'No clips yet' : 'Almost there', a ? 'Add at least one clip to see your reel.' : 'Add your name to see your reel.', a ? 'Add clips' : 'Add details', a ? 'clips' : 'details'); if (r.done) { $('.screen', root).insertAdjacentHTML('beforeend', `<div class="group links" style="margin-top:22px">${again}</div>`); $('#last', root).onclick = lastVideo; $('#anew', root).onclick = fresh; } return; }
     root.innerHTML = `<div class="screen"><div class="duo enter"><div class="stick"><div class="stage"><canvas role="img" aria-label="Preview of your reel"></canvas><button class="round play" aria-label="Play">${ic('play')}</button></div></div><div class="panel"><div><div class="line"></div><div class="meta"><span id="nm">Intro</span><span id="tm"></span></div></div><div style="display:grid;gap:8px"><h1 id="ttl"></h1><p class="sub" id="ds"></p></div>
     ${miss ? `<div class="test">${miss} clip${miss > 1 ? 's have' : ' has'} no marker yet. <button class="text" id="ms" style="padding:0;min-height:30px">Track now</button></div>` : ''}<div class="price" id="pr"><div><b style="font-size:17px;letter-spacing:-.01em">Clean 1080p video</b><div class="sub">${n ? 'No watermark, yours to keep' : 'One payment, up to 3 exports'}</div></div><b>${n ? leftText(n) : '$' + price()}</b></div><div class="group links"><button id="mus"><span>${ic('note')}Music</span><em class="val" id="mun"></em>${ic('next')}</button><button data-g="details" id="spb"><span>${ic('target')}Positions on the pitch</span><em class="val">${G.spotsOf(r.info).length ? 'On' : 'Off'}</em>${ic('next')}</button><button data-g="edit">Trim, zoom or fix a clip${ic('next')}</button><button data-g="marker">Change the marker${ic('next')}</button><button data-g="details">Edit details${ic('next')}</button><button data-g="coaches">Email it to coaches${ic('next')}</button><button data-g="expert">Have an expert make it, ${usd}${ic('next')}</button>${cur === 'mine' ? `<button id="mvr">Move my reel${ic('next')}</button>` : ''}${r.done ? again : ''}</div></div></div></div><div class="dock"><button class="btn gold" id="cta"></button></div>`;
     const cv = $('.stage canvas', root), pb = $('.play', root), reel = new Reel(cv, { mark: true, end: () => btn() }); leave.push(() => reel.kill());
@@ -891,9 +906,10 @@
   const paidUp = () => cur === 'sample' || !!P.mail.mine.plan || !!P.bought || P.extra > 0;
   const leftText = (n) => (n === Infinity ? 'Included' : `${n} export${n === 1 ? '' : 's'} left`);
   function pay(total, miss) {
+    if (cur === 'mine') { const m = missing(); if (m.length) return bring(m, 'Getting your clips', () => pay(total, miss)); }
     if (over()) { const s = sheet(`<h2>Your reel is ${clock(over())} too long</h2><p class="sub">Reels stop at 5 minutes, because coaches move on. 2 to 4 minutes is best. Trim a few clips or take out the weakest ones.</p><button class="btn gold wide" id="pb">Go to my clips</button><button class="btn soft wide" id="nb">Not now</button>`); $('#nb', s.el).onclick = s.close; $('#pb', s.el).onclick = () => { s.close(); go('clips'); }; return; }
     const n = left(), ready = () => {
-      const k = left(), s = sheet(`<h2>Ready to export?</h2>${miss ? `<div class="test">${miss} clip${miss > 1 ? 's have' : ' has'} no marker.</div>` : ''}<p class="sub">Making the video takes about ${clock(total)}. ${k === Infinity ? 'You can still make changes and export again.' : `This uses 1 of your ${k} export${k === 1 ? '' : 's'}. Check your name, grad year and coach contact first.`}</p><button class="btn gold wide" id="pb">Export my video</button><button class="btn soft wide" id="nb">Keep editing</button>`);
+      const k = left(), s = sheet(`<h2>Ready to export?</h2>${miss ? `<div class="test">${miss} clip${miss > 1 ? 's have' : ' has'} no marker.</div>` : ''}${away() ? `<div class="test">${away()} clip${away() > 1 ? 's are' : ' is'} still saving on your other device, so ${away() > 1 ? 'they' : 'it'} won’t be in this video yet.</div>` : ''}<p class="sub">Making the video takes about ${clock(total)}. ${k === Infinity ? 'You can still make changes and export again.' : `This uses 1 of your ${k} export${k === 1 ? '' : 's'}. Check your name, grad year and coach contact first.`}</p><button class="btn gold wide" id="pb">Export my video</button><button class="btn soft wide" id="nb">Keep editing</button>`);
       $('#nb', s.el).onclick = s.close; $('#pb', s.el).onclick = () => { s.close(); exportReel(total); };
     }, after = () => { save(); show('export'); setTimeout(ready, 320); };
     if (n) return ready();
@@ -912,23 +928,27 @@
       : onPlan() ? [['', 'check', `Free with ${full.name}`, `${full.exports > 1 ? `${onPlan()} of ${full.exports} videos` : '1 video'} left until ${more}${nx ? `, plus ${nx} you bought` : ''}`]]
       : nx ? [['', 'check', 'Your video is paid for', `${nx} left. ${full.exports} more free on ${more}.`]]
       : [['by', 'film', `Buy another video, $${price()}`, `You used your ${full.exports > 1 ? `${full.exports} free ones` : 'free one'}. ${full.exports} more on ${more}.`], ...(top.key === pl.key ? [] : [['un', 'spark', `Go ${top.name}`, `${top.exports} free videos every month.`]])];
-    root.innerHTML = `<div class="screen slim enter"><div class="head" id="st0"><h1>Your highlight video</h1><p class="sub">${next[2]}</p></div><div class="panel" style="gap:16px">
-      ${n ? `<button class="group now1" id="nw"><div class="pic" data-poster="${r.clips[0].id}"></div><span><b>${n} clip${n > 1 ? 's' : ''}</b><small>${clock(reelLen())} long</small></span>${ic('next')}</button>` : ''}<button class="btn gold wide" id="go1">${next[0]}</button>
+    root.innerHTML = `<div class="screen slim enter pair"><div class="head" id="st0"><h1>Your highlight video</h1><p class="sub">${next[2]}</p></div><div class="panel" style="gap:16px"><div class="c1">
+      ${n ? `<button class="group now1" id="nw"><div class="pic" data-poster="${r.clips[0].id}"></div><span><b>${n} clip${n > 1 ? 's' : ''}</b><small>${clock(reelLen())} long</small></span>${ic('next')}</button>` : ''}<button class="btn gold wide" id="go1">${next[0]}</button>${n ? '' : exCard()}</div><div class="c2">
       ${deal.map((q) => `<${q[0] ? `button id="${q[0]}"` : 'div'} class="group prow deal"><div class="av">${ic(q[1])}</div><span><b>${q[2]}</b><small>${q[3]}</small></span>${q[0] ? ic('next') : ''}</${q[0] ? 'button' : 'div'}>`).join('')}
       ${v.length ? `<div><div class="lab">Finished videos</div><div class="group">${v.slice(0, 2).map((q, i) => `<button class="prow" data-i="${i}"><div class="av">${ic('play')}</div><span><b>${esc(q.name)}</b><small>${new Date(q.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</small></span>${ic('next')}</button>`).join('')}</div>${v.length > 2 ? `<button class="text" id="av" style="padding:0">See all ${v.length}</button>` : ''}</div>` : ''}
-      <button class="group prow" id="hx">${face()}<span><b>Have an expert make it</b><small>${esc(X.first)} makes it for you, ${usd}</small></span>${ic('next')}</button></div></div>`;
+      <button class="group prow" id="hx">${face()}<span><b>Have an expert make it</b><small>${esc(X.first)} makes it for you, ${usd}</small></span>${ic('next')}</button></div></div></div>`; if (!n) exOn(root);
     $('#go1', root).onclick = () => (next[1] === 'track' ? track(r.clips.indexOf(todo()[0])) : go(next[1])); if (n) { $('#nw', root).onclick = () => go('clips'); needPosters(); paintPosters(); }
     if ($('#by', root)) $('#by', root).onclick = () => { const back = () => { save(); show('studio'); toast('You’re all set. Export when your video is ready.'); }; checkout((p) => { P.mail.mine.plan = p; back(); }, 'reel', '', back); }; if ($('#un', root)) $('#un', root).onclick = () => checkout((p) => { P.mail.mine.plan = p; save(); show('studio'); }, 'all');
-    $$('[data-i]', root).forEach((b) => (b.onclick = async () => { const q = v[+b.dataset.i], blob = await DB.get(q.k); if (blob) return doneSheet(null, blob, q); go('videos'); })); if ($('#av', root)) $('#av', root).onclick = () => go('videos'); $('#hx', root).onclick = () => go('expert');
+    $$('[data-i]', root).forEach((b) => (b.onclick = () => openVid(v[+b.dataset.i]))); if ($('#av', root)) $('#av', root).onclick = () => go('videos'); $('#hx', root).onclick = () => go('expert');
   };
 
   /* ---------- finished videos stay here, even after a new reel is started ---------- */
   screens.videos = (root) => {
     const v = P.vids, day = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), n = onPlan() + P.extra;
-    root.innerHTML = `<div class="screen slim enter"><div class="head"><h1>My videos</h1><p class="sub">${v.length ? 'Save them again any time. It doesn’t use an export.' : 'Your finished videos will be here.'}</p></div><div class="panel" style="gap:16px">${v.length ? `<div class="group">${v.map((q, i) => `<button class="prow" data-i="${i}"><div class="av">${ic('film')}</div><span><b>${esc(q.name)}</b><small>${day(q.at)}, ${Math.max(1, Math.round(q.size / 1048576))} MB</small></span>${ic('next')}</button>`).join('')}</div><p class="note" style="padding:0">Kept in this browser on this device. Save a copy to your phone too.</p>` : ''}<button class="btn ${v.length ? 'soft' : 'gold'} wide" id="mk">${v.length ? 'Go to my reel' : 'Make your reel'}</button>${n && n !== Infinity ? `<p class="note mid" style="padding:0">${leftText(n)}</p>` : ''}</div></div>`;
-    $('#mk', root).onclick = () => { cur = 'mine'; go(v.length && ready().length ? 'export' : 'clips'); };
-    $$('[data-i]', root).forEach((b) => (b.onclick = async () => { const q = v[+b.dataset.i], blob = await DB.get(q.k); if (blob) return doneSheet(null, blob, q); P.vids = v.filter((x) => x !== q); save(); show('videos'); toast('That video isn’t on this device anymore'); }));
+    root.innerHTML = `<div class="screen slim enter"><div class="head"><h1>My videos</h1><p class="sub">${v.length ? 'Save them again any time. It doesn’t use an export.' : 'Your finished videos will be here.'}</p></div><div class="panel" style="gap:16px">${v.length ? `<div class="group">${v.map((q, i) => `<button class="prow" data-i="${i}"><div class="av">${ic('film')}</div><span><b>${esc(q.name)}</b><small>${day(q.at)}, ${Math.max(1, Math.round(q.size / 1048576))} MB</small></span>${ic('next')}</button>`).join('')}</div>${window.Cloud.on && signed() ? cloudRow() : '<p class="note" style="padding:0">Kept in this browser on this device. Save a copy to your phone too.</p>'}` : ''}<button class="btn ${v.length ? 'soft' : 'gold'} wide" id="mk">${v.length ? 'Go to my reel' : 'Make your reel'}</button>${n && n !== Infinity ? `<p class="note mid" style="padding:0">${leftText(n)}</p>` : ''}</div></div>`;
+    cloudOn(); $('#mk', root).onclick = () => { cur = 'mine'; go(v.length && ready().length ? 'export' : 'clips'); };
+    $$('[data-i]', root).forEach((b) => (b.onclick = () => openVid(v[+b.dataset.i])));
   };
+  async function openVid(q) {
+    const b = await DB.get(q.k); if (b) return doneSheet(null, b, q); if (window.Cloud.has(q.k)) return bring([q.k], 'Getting your video', async () => { const n = await DB.get(q.k) || bring.last; if (n) doneSheet(null, n, q); });
+    if (window.Cloud.on && signed()) return toast('This video is still saving on your other device'); P.vids = P.vids.filter((x) => x !== q); save(); if (screen === 'videos') show('videos'); toast('That video isn’t on this device anymore');
+  }
   async function exportReel(total, won) {
     if ($('.veil.on .ring')) return;
     const song = R().music, types = song ? ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'] : ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.42E01F', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
@@ -964,7 +984,7 @@
   function doneSheet(s, blob, q) {
     const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm', f = R().info, name = `${q ? q.name : `${f.first} ${f.last} highlight reel`}.${ext}`.replace(/[^\w .]/g, '').trim(); let seenUrl = '';
     if (s) s.close(); const d = sheet(`${q ? `<video controls playsinline preload="metadata" style="display:block;width:100%;aspect-ratio:16/9;border-radius:16px;background:#000" aria-label="Your finished reel"></video><h2 class="mid">${esc(q.name)}</h2>` : `<svg class="check" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25"/><path d="M18 29l7 7 14-15"/></svg><h2 class="mid">Go get recruited</h2><p class="sub mid">Your 1080p video is done. ${Math.max(1, Math.round(blob.size / 1048576))} MB.${cur === 'mine' ? ' You’ll find it in My videos.' : ''}</p>`}<button class="btn gold wide" id="sv">Save video</button><button class="btn soft wide" id="cl">Done</button>${q ? '' : window.followHtml()}${q ? '<button class="text" id="dv" style="justify-self:center">Delete this video</button>' : ''}${inClaude() ? '<button class="text" id="cs" style="justify-self:center">Can’t save it?</button>' : ''}`, { onClose: () => seenUrl && setTimeout(() => URL.revokeObjectURL(seenUrl), 1000) });
-    if (q) { $('video', d.el).src = seenUrl = URL.createObjectURL(blob); let sure = false; $('#dv', d.el).onclick = (e) => { if (!sure) { sure = true; e.currentTarget.textContent = 'Tap again to delete it for good'; return; } DB.del(q.k); P.vids = P.vids.filter((x) => x !== q); save(); d.close(); show(screen === 'studio' ? 'studio' : 'videos'); }; }
+    if (q) { $('video', d.el).src = seenUrl = URL.createObjectURL(blob); let sure = false; $('#dv', d.el).onclick = (e) => { if (!sure) { sure = true; e.currentTarget.textContent = 'Tap again to delete it for good'; return; } forget(q.k); P.vids = P.vids.filter((x) => x !== q); save(); d.close(); show(screen === 'studio' ? 'studio' : 'videos'); }; }
     $('#cl', d.el).onclick = d.close; if ($('#cs', d.el)) $('#cs', d.el).onclick = () => { d.close(); stuck(blob); };
     $('#sv', d.el).onclick = async (ev) => {
       const b = ev.currentTarget; b.disabled = true; b.textContent = 'Saving'; const back = (m) => { b.disabled = false; b.textContent = 'Save video'; if (m) toast(m); };
@@ -987,6 +1007,46 @@
   ask = Ask({ $, $$, esc, ic, sheet, toast, state: () => P });
   Flyer({ $, $$, esc, ic, toast, go, save, screens, coach: coachApi, reel: R, photo, mark: G.mark, watermark: G.watermark, paid: paidUp, buy: (then) => checkout((p) => { P.mail.mine.plan = p; save(); then(); }, 'reel', '', then) });
 
+  /* ---------- the player's clips, videos and reel, saved to their account (store.js does the work) ---------- */
+  const mineClips = () => P.mine.clips.filter((c) => !c.sample), away = () => (window.Cloud.on ? mineClips().filter((c) => c.why === AWAY).length : 0), held = (id) => here.has(id) || !!urls[id], missing = () => mineClips().filter((c) => c.status === 'ready' && !held(c.id)).map((c) => c.id);
+  // Which clips can be opened here: on this device, in the account, or still on their way.
+  async function marks() {
+    let n = 0; const acc = window.Cloud.on && signed();
+    mineClips().forEach((c) => { const ok = held(c.id) || window.Cloud.has(c.id), was = c.status + c.why; if (ok && c.status === 'bad' && c.dur && [GONE, AWAY, LOST, WAIT].includes(c.why)) { c.status = 'ready'; delete c.why; delete c.moved; } else if (!ok && (c.status === 'ready' || [GONE, AWAY, LOST].includes(c.why))) { c.status = 'bad'; c.why = c.moved ? WAIT : acc ? AWAY : GONE; } if (was !== c.status + c.why) n++; }); if (n) save(); return n;
+  }
+  // Only what means the same on every device. How a clip is doing on this one stays here.
+  const strip = (c) => { const { status, why, poster, ...q } = c; if (!q.moved) delete q.see; return q; }, whole1 = (c) => c.dur > 0 && !c.sample;
+  const Hold = {
+    db: DB, making, ids: () => mineClips().map((c) => c.id).concat(P.vids.map((q) => q.k)), missing, marks, away,
+    wanted: () => mineClips().filter((c) => c.status === 'ready' && held(c.id)).map((c) => ({ id: c.id, kind: 'clip' })).concat(P.vids.filter((q) => held(q.k)).map((q) => ({ id: q.k, kind: 'video' }))),
+    blob: async (id) => (await DB.get(id)) || (urls[id] ? urls[id].then((u) => fetch(u)).then((r) => r.blob()).catch(() => null) : null),
+    keep: async (id, b) => { if (!(await DB.put(id, b)) && !urls[id]) urls[id] = Promise.resolve(URL.createObjectURL(b)); },
+    busy: () => making() || SHEETS.size > 0 || ['track', 'marker', 'edit', 'details', 'export'].includes(screen) && cur === 'mine' || mineClips().some((c) => c.status === 'busy'),
+    blank: (k) => (k === 'reel' ? { clips: [], marker: blank().marker, music: '', done: 0, vids: [] } : { photo: '', orig: '', bg: null, posters: {} }),
+    pack: (k) => (k === 'reel' ? { clips: mineClips().filter(whole1).map(strip), marker: P.mine.marker, music: P.mine.music || '', done: P.mine.done || 0, vids: P.vids.map((q) => ({ ...q, id: q.k })) } : { photo: P.mine.info.photo, orig: P.mine.info.orig, bg: P.bg, posters: Object.fromEntries(mineClips().filter((c) => c.poster).map((c) => [c.id, c.poster])) }),
+    // Everything that comes back is checked the same way as a save on this device. A clip that's open somewhere keeps being the same clip.
+    fill: async (k, o) => {
+      const mend = Mend({ info: blankInfo, reel: blank, mail: blankMail, hire: blankHire });
+      if (k === 'reel') {
+        const old = P.mine.clips, m = mend({ ...P, mine: { ...P.mine, clips: (o.clips || []).map((c) => ({ ...c, status: 'ready' })), marker: o.marker, music: o.music, done: o.done || undefined }, vids: o.vids }), ids = m.mine.clips.map((c) => c.id), vids = m.vids.map((q) => q.k);
+        P.mine.clips = m.mine.clips.map((c) => { const q = old.find((x) => x.id === c.id); if (!q) return c; const keep = { status: q.status, why: q.why, poster: q.poster }; Object.keys(q).forEach((z) => delete q[z]); Object.assign(q, c, keep); if (!q.why) delete q.why; if (!q.poster) delete q.poster; return q; }).concat(old.filter((c) => c.sample || (!whole1(c) && !ids.includes(c.id))));
+        old.forEach((c) => { if (whole1(c) && !ids.includes(c.id)) forget(c.id, 1); }); P.vids.forEach((q) => { if (!vids.includes(q.k)) forget(q.k, 1); });
+        P.mine.marker = m.mine.marker; if (m.mine.music) P.mine.music = m.mine.music; else delete P.mine.music; if (m.mine.done) P.mine.done = m.mine.done; else delete P.mine.done; P.vids = m.vids.sort((a, b) => b.at - a.at); await marks();
+      } else { const m = mend({ ...P, mine: { ...P.mine, info: { ...P.mine.info, photo: o.photo, orig: o.orig } }, bg: o.bg }); P.mine.info.photo = m.mine.info.photo; P.mine.info.orig = m.mine.info.orig; P.bg = m.bg; const p = o.posters || {}; mineClips().forEach((c) => { if (typeof p[c.id] === 'string' && /^data:image\//.test(p[c.id])) c.poster = p[c.id]; }); }
+      save();
+    },
+    redraw: () => { if (!screen || making() || SHEETS.size || !signed() || P.acct.view === 'parent') return; if (screen === 'clips') { if (cur === 'mine') screens.clips.draw(); return; } if (!['home', 'studio', 'videos'].includes(screen)) return; const y = scrollY; show(screen); scrollTo(0, y); $$('.enter').forEach((n) => n.classList.remove('enter')); },
+    line: (l) => { const n = $('#cl8'); if (!n) return; const t = document.createElement('div'); t.innerHTML = cloudRow(l); const q = t.firstElementChild; if (q.innerHTML !== n.innerHTML) { n.replaceWith(q); cloudOn(); } }
+  };
+  const cloudRow = (l) => { l = l || window.Cloud.line(); return l ? `<div class="cl8${l.bad ? ' bad' : ''}" id="cl8"><span>${l.ok ? ic('check') : ''}${l.t}</span>${l.b ? `<button class="text" data-k="${l.k}">${l.b}</button>` : ''}${l.n != null ? `<i><u style="width:${Math.round(l.n * 100)}%"></u></i>` : ''}</div>` : '<div id="cl8" hidden></div>'; };
+  const cloudOn = () => { const b = $('#cl8 button'); if (b) b.onclick = () => window.Cloud.press(b.dataset.k); };
+  // Waits for files from the account, then carries on.
+  async function bring(ids, title, then) {
+    let stop = false; const s = sheet(`<h2 class="mid">${title}</h2><div class="prog"><i></i></div><button class="btn soft wide">Cancel</button>`, { onClose: () => (stop = true) }), bar = $('.prog i', s.el); $('.btn', s.el).onclick = s.close; bring.last = null;
+    try { for (let i = 0; i < ids.length; i++) { const b = await window.Cloud.get(ids[i], (n) => (bar.style.transform = `scaleX(${(i + n) / ids.length})`)); if (stop) return; if (!b && !held(ids[i])) throw Error('gone'); bring.last = b; } } catch (e) { if (!stop) { s.close(); toast('That didn’t load. Check your connection and try again.'); } return; }
+    s.close(); setTimeout(then, 60);
+  }
+
   /* ---------- start ---------- */
   // A save can be old, cut off or edited. Keep what makes sense and fill in the rest.
   async function start() {
@@ -997,9 +1057,10 @@
     // Big files are not copied into the browser, so after a reload they are only a name. Say so, and wait for the file.
     const have = await DB.run('readonly', (s) => s.getAllKeys()).catch(() => []);
     if (have.includes('done-mine') && !P.vids.some((q) => q.k === 'done-mine')) P.vids.push({ k: 'done-mine', at: Date.now(), size: P.mine.done || 0, name: `${P.mine.info.first} ${P.mine.info.last}`.trim() + ' highlight reel' });   // a video finished before My videos existed
-    if (have.length) P.vids = P.vids.filter((q) => have.includes(q.k));
+    have.forEach((k) => here.add(k)); const acc = window.Cloud.on && signed(); if (have.length && !acc) P.vids = P.vids.filter((q) => have.includes(q.k));
     P.hire.files.forEach((q) => (q.gone = !have.includes(q.id))); if (P.hire.pic && !have.includes('hpic')) P.hire.pic = '';
-    P.mine.clips.concat(P.sample ? P.sample.clips : []).forEach((c) => { if (!c.sample && !have.includes(c.id) && (c.status === 'ready' || c.why === GONE)) { c.status = 'bad'; c.why = GONE; } });
+    P.mine.clips.concat(P.sample ? P.sample.clips : []).forEach((c) => { if (!c.sample && !have.includes(c.id) && (c.status === 'ready' || c.why === GONE)) { c.status = 'bad'; c.why = c.moved ? WAIT : GONE; } });
+    await window.Cloud.boot({ $, esc, sheet, toast, go, save, store: Hold, state: () => P, load: (o) => Object.assign(P, Mend({ info: blankInfo, reel: blank, mail: blankMail, hire: blankHire })({ ...P, ...o })), clean: async () => { await DB.run('readwrite', (s) => s.clear()).catch(() => {}); Object.assign(P, { mine: blank(), hire: blankHire(), acct: null, vids: [], made: [], extra: 0, won: 0, joined: 0, bought: 0, bg: null, shirts: [], seen: 0, notify: null }); P.mail.mine = blankMail(); here.clear(); Object.keys(urls).forEach((k) => delete urls[k]); window.Cloud.forget(); } }); if (acc) await marks(); if (acc && P.mine.clips.length && !s) cur = 'mine';
     if (!P.sample) { try { P.sample = await makeSample(); } catch (e) { P.sample = blank(); toast('The sample reel couldn’t load'); } }
     addEventListener('hashchange', () => {
       if (making()) { if (location.hash !== '#' + screen) { history.pushState(null, '', '#' + screen); toast('Still making your video. Tap Cancel to stop.'); } return; }   // the back button can't lose an export

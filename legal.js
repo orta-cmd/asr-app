@@ -2,9 +2,9 @@
    These describe what this version really does. Have a lawyer read them before the app goes live, and update them when the server, real email or AI is added.
    Your support email comes from help.js. */
 window.LEGAL = {
-  updated: 'December 23, 2026',
+  updated: 'December 25, 2026',
   privacy: { title: 'Privacy', parts: [
-    ['What we keep', 'Your name, your email, your player details, your photo, your clips and the messages you add. If you’re under 18, your parent’s first name and email too. Right now all of it stays on this device.'],
+    ['What we keep', 'Your name, your email, your player details, your photo, your clips and the messages you add. If you’re under 18, your parent’s first name and email too. ' + (window.Cloud.on ? 'Your account, profile, messages, photo, clips, finished videos and reel are saved on our server, so they follow you to any device. Only you can open your clips and videos in the app. We keep your phone number too, and use it to text your login code. We only text you tips and offers if you switch that on, and you can switch it off in your account.' : 'Right now all of it stays on this device.')],
     ['What we never do', 'We don’t sell your information. We don’t show ads or track you across other apps. We never read your inbox or see your email password.'],
     ['What coaches see', 'Only what you send them: your email, your player profile and your reel. Your GPA and test scores stay hidden unless you turn them on.'],
     ['What your parent sees', 'If you’re under 18, your parent can see your progress, your goal and your messages with coaches. They can’t write or send anything as you.'],
@@ -12,7 +12,7 @@ window.LEGAL = {
     ['Other companies', 'Payments go through a payment company, so we never see your card. Fonts and the picture reading tools load from the internet. YouTube or Vimeo loads when you play a reel from there. Those companies can see your internet address, like any website can.'],
     ...(window.ADVICE_URL ? [['AI answers', 'If you turn on AI in Advice, your question, the recent chat, the coach’s message and your player details (first name, position, year, team, state, grades, stats, size and games) go through our server to Anthropic, the company that makes Claude, to write your answer. Your last name, photo and videos are never sent, and we take out emails, phone numbers and links. Our server doesn’t save your questions. Anthropic may keep them for a while under its own rules. You can turn AI off in Advice at any time. If you’re under 18, ask a parent before you turn it on.']] : []),
     ['Your age', 'You need to be 13 or older. We check your birthday when you sign up and don’t keep it.'],
-    ['Deleting it', 'Open your account and tap Delete my account. Everything on this device is erased right away. Emails you already sent to coaches stay in their inbox.']
+    ['Deleting it', 'Open your account and tap Delete my account. ' + (window.Cloud.on ? 'Everything on this device and in your account online is erased right away. Safety backups of the database clear within 30 days.' : 'Everything on this device is erased right away.') + ' Emails you already sent to coaches stay in their inbox.']
   ] },
   terms: { title: 'Terms', parts: [
     ['Your videos', 'Your clips and your finished reel are yours. Only add clips, photos and music you’re allowed to use.'],

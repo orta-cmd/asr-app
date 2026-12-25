@@ -5,7 +5,7 @@
   let d = null, hush = 0;
   /* ---- drag along a bar ---- */
   document.addEventListener('pointerdown', (e) => {
-    const bar = e.target.closest && e.target.closest('#tabs, .steps, .seg'); if (!bar || e.button) return; const b = [...bar.querySelectorAll('button')], i = bar.querySelector('i'); if (b.length < 2 || !i) return;
+    const bar = e.target.closest && e.target.closest('#tabs, .steps, .seg'); if (!bar || e.button || (bar.id === 'tabs' && bar.offsetHeight > 120)) return; const b = [...bar.querySelectorAll('button')], i = bar.querySelector('i'); if (b.length < 2 || !i) return;
     const on = b.findIndex((n) => n.hasAttribute('aria-current') || n.getAttribute('aria-pressed') === 'true'); d = { bar, b, i, on, at: on, x: e.clientX, y: e.clientY, id: e.pointerId, was: i.style.transform, go: false };
   }, true);
   document.addEventListener('pointermove', (e) => {
@@ -40,7 +40,7 @@
   // Where a swipe leads: coach to coach while writing, else step to step, else tab to tab.
   function near(way) {
     const pv = document.getElementById('pv'), fw = document.getElementById('fw'); if (pv && fw) { const b = way > 0 ? fw : pv; return b.disabled ? null : b; }
-    const bar = document.querySelector('#bar .steps') || document.querySelector('#tabs:not([hidden])'); if (!bar) return null; const b = [...bar.querySelectorAll('button')], n = b[b.findIndex((q) => q.hasAttribute('aria-current')) + way]; return b.some((q) => q.hasAttribute('aria-current')) && n && !n.disabled ? n : null;
+    const bar = document.querySelector('#bar .steps') || document.querySelector('.tabbed #tabs:not([hidden])'); if (!bar) return null; const b = [...bar.querySelectorAll('button')], n = b[b.findIndex((q) => q.hasAttribute('aria-current')) + way]; return b.some((q) => q.hasAttribute('aria-current')) && n && !n.disabled ? n : null;
   }
   let s = null; const page = () => document.querySelector('#view > .screen');
   addEventListener('touchstart', (e) => { s = null; const t = e.touches[0]; if (e.touches.length > 1 || t.clientX < 24 || t.clientX > innerWidth - 24 || document.querySelector('.veil') || e.target.closest(NO) || slides(e.target)) return; s = { x: t.clientX, y: t.clientY, t: e.timeStamp, go: 0, el: page() }; }, { passive: true });

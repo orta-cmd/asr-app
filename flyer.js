@@ -24,11 +24,11 @@ window.Flyer = function (A) {
     };
     const facts = [['Height', p.height], ['Weight', p.weight], ['Foot', p.foot], ['Class', f.year], f.showGpa ? ['GPA', f.gpa] : 0].filter((q) => q && String(q[1] || '').trim());
     const stats = f.stats.filter((q) => String(q.n).trim() && String(q.l).trim()).slice(0, 4), games = d.games.filter((g) => g.t.trim() || g.w.trim() || g.v.trim()).slice(0, 5);
-    const cells = (list, l, t, w, big, ink, dim) => { const s = w / Math.max(list.length, 3); list.forEach((q, i) => { T(q[1], l + i * s, t, big, F.a, ink, { max: s - 50 }); T(up(q[0]), l + i * s, t + big * 0.62, 50, F.b, dim, { max: s - 50 }); }); };
+    const cells = (list, l, t, w, big, ink, dim) => { const s = w / Math.max(list.length, 3); list.forEach((q, i) => { T(q[1], l + i * s, t, big, F.a, ink, { max: s - 50 }); T(up(q[0]), l + i * s, t + 26 + big * 0.5, 66, F.b, dim, { max: s - 50 }); }); };
     const qr = (l, t, s, ink) => {   // returns false when there is no link yet
       if (!link || !window.qrcode) return false; let q; try { q = window.qrcode(0, 'M'); q.addData(link); q.make(); } catch (e) { return false; }
       const n = q.getModuleCount(), u = Math.floor(s / (n + 8)), o = Math.round((s - u * n) / 2); box(l, t, s, s, 34, '#fff'); x.fillStyle = '#000'; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (q.isDark(a, b)) x.fillRect(l + o + b * u, t + o + a * u, u, u);
-      T('WATCH MY REEL', l + s / 2, t + s + 74, 62, F.b, ink, { al: 'center', max: s }); return true;
+      T('WATCH MY REEL', l + s / 2, t + s + 80, 76, F.b, ink, { al: 'center', max: s }); return true;
     };
     const wrap = (s, l, t, w, size, ink, most) => { x.font = F.i(size); let line = '', y = t, n = 0; for (const word of String(s).split(/\s+/)) { const z = line ? line + ' ' + word : word; if (x.measureText(z).width > w && line) { if (++n >= most) { T(line, l, y, size, F.i, ink); return; } T(line, l, y, size, F.i, ink); y += size * 1.45; line = word; x.font = F.i(size); } else line = z; } T(line, l, y, size, F.i, ink, { max: w }); };
     const sched = (l, t, w, rh, ink, dim, rule) => {
@@ -43,8 +43,8 @@ window.Flyer = function (A) {
       x.fillStyle = '#09090a'; x.fillRect(0, 0, W, H); face(850, 0, 1700, 2000, 0, '#17171a', '#2c2c31');
       let g = x.createLinearGradient(850, 0, 1700, 0); g.addColorStop(0, '#09090a'); g.addColorStop(1, 'rgba(9,9,10,0)'); x.fillStyle = g; x.fillRect(849, 0, 860, 2001); g = x.createLinearGradient(0, 1050, 0, 2000); g.addColorStop(0, 'rgba(9,9,10,0)'); g.addColorStop(1, '#09090a'); x.fillStyle = g; x.fillRect(0, 1050, W, 951);
       logo(M, M, 110, '#fff'); if (d.num) T('#' + d.num, M, 900, 420, F.a, col, { max: 800 }); if (d.event) { T(up(d.event), M, 390, 84, F.b, '#fff', { max: 1150 }); }
-      T(up(f.first), M, 1490, 250, F.a, '#fff', { max: 2250 }); T(up(f.last), M, 1890, 370, F.a, col, { max: 2250 }); T(up(role), M, 2010, 90, F.b, '#fff', { max: 1500 }); T(up(f.team), W - M, 2010, 68, F.b, '#a5a5ab', { max: 680, al: 'right' });
-      cells(facts, M, 2220, 2250, 130, '#fff', '#a5a5ab'); if (stats.length) cells(stats.map((q) => [q.l, q.n]), M, 2470, 2250, 130, col, '#a5a5ab');
+      T(up(f.first), M, 1490, 250, F.a, '#fff', { max: 2250 }); T(up(f.last), M, 1890, 370, F.a, col, { max: 2250 }); T(up(role), M, 2010, 100, F.b, '#fff', { max: 1300 }); T(up(f.team), W - M, 2010, 88, F.b, '#c4c4ca', { max: 880, al: 'right' });
+      cells(facts, M, 2175, 2250, 130, '#fff', '#a5a5ab'); if (stats.length) cells(stats.map((q) => [q.l, q.n]), M, 2450, 2250, 130, col, '#a5a5ab');
       const q = qr(W - M - 470, 2610, 470, '#fff'); sched(M, 2600, q ? 1640 : 2250, games.length > 3 ? 92 : 112, '#fff', '#a5a5ab', 'rgba(255,255,255,.22)'); if (games.length < 4) foot(M, 3180, q ? 1700 : 2250, '#fff', '#a5a5ab');
     } else if (d.look === 'clean') {
       x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); logo(M, M, 100, '#111'); T(up(d.event), W - M, 228, 78, F.b, '#111', { max: 1500, al: 'right' }); x.fillStyle = '#111'; x.fillRect(M, 310, W - M * 2, 8);
