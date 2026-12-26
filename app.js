@@ -144,7 +144,7 @@
     let side = SIDE[name]; if (!side && !STEPS.some((s) => s[0] === name)) name = 'home';
     if (name !== 'home' && !side && R().paid) name = 'export';   // a paid reel is final
     if (signed() && P.acct.view === 'parent') name = ['privacy', 'terms', 'help', 'pthread'].includes(name) ? name : 'parent';   // parents see progress and can read messages, nothing else
-    else if (!signed() && (['account', 'parent', 'pthread', 'invite', 'notes', 'studio'].includes(name) || (cur === 'mine' && ['coaches', 'letter', 'inbox', 'thread', 'chat', 'profile', 'games', 'majors', 'setup', 'flyer'].includes(name)))) name = P.acct ? 'login' : 'join';
+    else if (!signed() && (['account', 'parent', 'pthread', 'invite', 'notes', 'studio', 'videos'].includes(name) || (P.acct && cur === 'mine' && STEPS.some((s) => s[0] === name)) || (cur === 'mine' && ['coaches', 'letter', 'inbox', 'thread', 'chat', 'profile', 'games', 'majors', 'setup', 'flyer'].includes(name)))) name = P.acct ? 'login' : 'join';
     const dash = name === 'home' && signed();
     side = SIDE[name]; leave.splice(0).forEach((f) => { try { f(); } catch (e) { console.error(e); } }); const prev = screen; screen = name; document.body.classList.add('lux', 'look-gold'); document.body.classList.toggle('bench', !side && name !== 'home'); document.body.dataset.at = name; if (side && prev && !SIDE[prev]) backTo = prev;
     const bar = $('#bar'), i = STEPS.findIndex((s) => s[0] === name);
@@ -227,7 +227,7 @@
     const r = R();
     const draw = () => {
       const t = todo().length, ok = ready().length, trim = ready().find((c) => c.long);
-      root.innerHTML = `<div class="screen enter"><div class="head"><h1>${r.clips.length ? 'Your clips' : 'Add your clips'}</h1><p class="sub">Long videos are fine, you can trim them here. Your reel plays in this order, so add your best first.</p></div>${ok ? `<div class="rlen ${over() ? 'bad' : ''}"><span><b>${clock(reelLen())}</b> of 5:00</span><small>${over() ? `Trim ${clock(over())} to fit` : '2 to 4 minutes is best'}</small><i><u style="width:${Math.min(100, (reelLen() / MAX_REEL) * 100)}%"></u></i></div>` : ''}${waiting(r).length ? `<div class="test" style="margin-top:18px"><b>Your edits are here.</b> Tap Add clips and pick the same ${waiting(r).length > 1 ? waiting(r).length + ' videos' : 'video'} from your phone.</div>` : ''}
+      root.innerHTML = `<div class="screen enter"><div class="head"><h1>${r.clips.length ? 'Your clips' : 'Add your clips'}</h1><p class="sub">Long videos are fine, you can trim them here. Your reel plays in this order, best first.${r.clips.length > 1 ? ' Tap the dots on a clip to move it.' : ''}</p></div>${ok ? `<div class="rlen ${over() ? 'bad' : ''}"><span><b>${clock(reelLen())}</b> of 5:00</span><small>${over() ? `Trim ${clock(over())} to fit` : '2 to 4 minutes is best'}</small><i><u style="width:${Math.min(100, (reelLen() / MAX_REEL) * 100)}%"></u></i></div>` : ''}${waiting(r).length ? `<div class="test" style="margin-top:18px"><b>Your edits are here.</b> Tap Add clips and pick the same ${waiting(r).length > 1 ? waiting(r).length + ' videos' : 'video'} from your phone.</div>` : ''}
       ${r === P.mine ? cloudRow() : ''}<div class="grid${r.clips.length ? '' : ' none'}">${r.clips.map((c, i) => `<div class="clip"><button class="open" data-i="${i}" ${c.status === 'ready' ? '' : 'disabled'}><div class="thumb" data-poster="${c.id}">${c.status === 'bad' ? '' : '<div class="spin"></div>'}${c.dur ? `<span class="pill">${clock(LEN(c))}</span>` : ''}</div><div class="name">${esc(c.name)}</div>${c.status === 'bad' ? `<div class="state bad">${ic('warn')}${esc(c.why)}</div>` : c.status === 'busy' ? '<div class="state">Getting it ready</div>' : c.long ? '<div class="state ok">Trim it first</div>' : tracked(c) ? `<div class="state ok">${ic('check')}Tracked</div>` : '<div class="state">Ready to track</div>'}</button><button class="more tap" data-m="${i}" aria-label="Options for ${esc(c.name)}">${ic('more')}</button></div>`).join('')}
       ${r.clips.length - waiting(r).length < MAX_CLIPS ? `<label class="add file">${ic('plus')}Add clips<input type="file" accept="video/*" multiple aria-label="Add clips"></label>` : ''}</div>
       <div class="from"><div class="lab">Bring clips in from</div><div class="group links"><button id="gd"><span>${ic('cloud')}Google Drive</span>${ic('next')}</button><button id="hudl"><span>${ic('film')}Hudl</span>${ic('next')}</button><button id="veo"><span>${ic('film')}Veo</span>${ic('next')}</button><button id="pst"><span>${ic('undo')}Paste a reel</span>${ic('next')}</button></div></div><div class="from"><div class="lab">Need a hand?</div><div class="group links"><button id="tip"><span>${ic('check')}How to organize your clips</span>${ic('next')}</button><button id="hx"><span>${ic('person')}Hire an expert, ${usd}</span>${ic('next')}</button></div></div></div>
@@ -243,9 +243,11 @@
     };
     function help(n, steps) { const s = sheet(`<h2>Get clips from ${n}</h2><ol>${steps.map((q) => `<li>${q}</li>`).join('')}</ol><button class="btn gold wide">Got it</button>`); $('.btn', s.el).onclick = s.close; }
     function menu(i) {
-      const c = r.clips[i], s = sheet(`<h2>${esc(c.name)}</h2><label class="group" style="display:block"><div class="f"><span>Name</span><input id="nm" value="${esc(c.name)}" maxlength="40"></div></label>${c.status === 'ready' ? '<button class="btn soft wide" id="tr">Trim and effects</button>' : ''}${c.track ? '<button class="btn soft wide" id="re">Track again</button>' : ''}<button class="btn soft wide" id="rm" style="color:var(--bad)">Remove clip</button>`, { onClose: () => { if (r.clips.includes(c)) { c.name = $('#nm', s.el).value.trim() || c.name; } save(); draw(); } });
+      const c = r.clips[i], s = sheet(`<h2>${esc(c.name)}</h2><label class="group" style="display:block"><div class="f"><span>Name</span><input id="nm" value="${esc(c.name)}" maxlength="40"></div></label>${r.clips.length > 1 ? `<div class="pager mv9"><button class="round" id="m1" aria-label="Play it earlier">${ic('back')}</button><div class="mid"><b id="mo9"></b><button class="text" id="m0" style="min-height:0;padding:4px 0 0">Play it first</button></div><button class="round" id="m2" aria-label="Play it later">${ic('next')}</button></div>` : ''}${c.status === 'ready' ? '<button class="btn soft wide" id="tr">Trim and effects</button>' : ''}${c.track ? '<button class="btn soft wide" id="re">Track again</button>' : ''}<button class="btn soft wide" id="rm" style="color:var(--bad)">Remove clip</button>`, { onClose: () => { if (r.clips.includes(c)) { c.name = $('#nm', s.el).value.trim() || c.name; } save(); draw(); } });
+      // Where it plays in the reel. The list behind redraws when this closes.
+      if ($('#mo9', s.el)) { const say = () => { const at = r.clips.indexOf(c), n = r.clips.length; $('#mo9', s.el).textContent = `Plays ${at + 1} of ${n}`; $('#m1', s.el).disabled = !at; $('#m2', s.el).disabled = at === n - 1; $('#m0', s.el).style.visibility = at ? '' : 'hidden'; }, to = (d) => { const at = r.clips.indexOf(c); r.clips.splice(at, 1); r.clips.splice(d === 0 ? 0 : at + d, 0, c); save(); say(); }; say(); $('#m1', s.el).onclick = () => to(-1); $('#m2', s.el).onclick = () => to(1); $('#m0', s.el).onclick = () => to(0); }
       $('#rm', s.el).onclick = () => { const at = r.clips.indexOf(c); if (at >= 0) r.clips.splice(at, 1); if (!c.sample) forget(c.id); s.close(); toast('Clip removed'); };
-      const re = $('#re', s.el); if (re) re.onclick = () => { s.close(); track(i, true); };
+      const re = $('#re', s.el); if (re) re.onclick = () => { s.close(); track(r.clips.indexOf(c), true); };
       $('#nm', s.el).oninput = (e) => { c.name = e.target.value.trim() || c.name; save(); }; const tr = $('#tr', s.el); if (tr) tr.onclick = () => { s.close(); edit(c); };
     }
     async function add(files) {
@@ -659,6 +661,8 @@
       if (!h.position) return stop('[data-k=position]', 'Choose your position');
       if (!h.year) return stop('[data-k=year]', 'Choose your grad year');
       if (!h.team) return stop('[data-k=team]', 'Add your school or club');
+      if (h.gpa && !window.Check.gpa(h.gpa)) return stop('[data-k=gpa]', 'Type your GPA like 3.5');
+      if (h.height && !window.Check.height(h.height)) return stop('[data-k=height]', 'Type your height like 5\'10"');
       if (!h.contact && !h.coachContact) return stop('[data-k=contact]', 'Add a way for coaches to reach you');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(h.email)) return stop('[data-k=email]', h.email ? 'Check your email address' : 'Add your email');
       if (!h.ok) return stop('#ok1', 'Turn on the last switch to continue');
@@ -741,7 +745,7 @@
       if (keep && $(keep, box)) $(keep, box).focus({ preventScroll: true });
     }; spp();
     $('#spw input', root).onchange = (e) => { f.showSpots = e.target.checked; if (f.showSpots && !f.spots.length && f.position) { const has = (k) => G.FORMS[k].some((q) => q.name === f.position), k = has(f.form) ? f.form : Object.keys(G.FORMS).find(has); if (k) { f.form = k; f.spots = G.FORMS[k].filter((q) => q.name === f.position).map((q) => q.id); } } ch(); if (G.spotsOf(f).length) look = 'spots'; spp(); };
-    $$('[data-k]', root).forEach((n) => (n.oninput = () => { f[n.dataset.k] = n.value; ch(); })); $('.sw1:not(#bgr):not(#spw) input', root).onchange = (e) => { f.showGpa = e.target.checked; ch(); };
+    $$('[data-k]', root).forEach((n) => (n.oninput = () => { if (n.dataset.k === 'gpa') { const g = window.Check.num(n.value); if (g !== n.value) n.value = g; } f[n.dataset.k] = n.value; ch(); })); $('[data-k=gpa]', root).onchange = (e) => { if (e.target.value && !window.Check.gpa(e.target.value)) { e.target.value = f.gpa = ''; ch(); toast('Type your GPA like 3.5'); } }; $('.sw1:not(#bgr):not(#spw) input', root).onchange = (e) => { f.showGpa = e.target.checked; ch(); };
     const stats = () => { const b = $('#st', root); b.innerHTML = f.stats.map((s, i) => `<div class="stat"><input data-i="${i}" data-q="n" value="${esc(s.n)}" placeholder="12" aria-label="Stat ${i + 1} number" maxlength="4" inputmode="decimal"><input data-i="${i}" data-q="l" value="${esc(s.l)}" placeholder="Goals" aria-label="Stat ${i + 1} name" maxlength="18"><button data-i="${i}" aria-label="Remove stat ${i + 1}">${ic('close')}</button></div>`).join('') + (f.stats.length < 4 ? `<button class="text" style="padding:0 18px;min-height:52px;width:100%">${ic('plus')}Add a stat</button>` : ''); $$('input', b).forEach((n) => (n.oninput = () => { if (n.dataset.q === 'n') { const v = statNum(n.value); if (v !== n.value) n.value = v; } f.stats[n.dataset.i][n.dataset.q] = n.value; ch(); })); $$('.stat button', b).forEach((n) => (n.onclick = () => { f.stats.splice(+n.dataset.i, 1); stats(); ch(); })); const a = $('.text', b); if (a) a.onclick = () => { f.stats.push({ n: '', l: '' }); stats(); const q = $$('input', b); q[q.length - 2].focus(); }; }; stats();
     const col = (v) => { f.color = v; $$('.sw button', root).forEach((b) => b.setAttribute('aria-pressed', b.dataset.c === v)); ch(); }; $$('.sw button', root).forEach((b) => (b.onclick = () => col(b.dataset.c))); $('.sw input', root).oninput = (e) => col(e.target.value);
     // A new photo shows at once, then the player is lifted out of it. The original stays, so the switch can bring it back.
@@ -844,6 +848,7 @@
     t.onpaste = (e) => { const d = e.clipboardData && e.clipboardData.getData('text'); if (!d) return; e.preventDefault(); text = d; t.value = d.length > 60 ? d.slice(0, 40) + '…' : d; b.focus(); }; t.oninput = () => (text = '');
     b.onclick = async () => {
       b.disabled = true; let n; try { n = await unpackReel(text || t.value); } catch (e) { b.disabled = false; return toast('That isn’t a full reel. Copy it again and paste it here.'); }
+      const was = P.mine.info; if (!n.info.first) n.info = was; else if (!n.info.photo && was.photo) ['photo', 'orig', 'cut', 'pz', 'px', 'py'].forEach((k) => (n.info[k] = was[k])); if (P.mine.flyer) n.flyer = P.mine.flyer;
       P.mine.clips.forEach((c) => forget(c.id)); P.mine = n; cur = 'mine'; editId = ''; saveNow(); s.close(); show('clips');
     };
   }
@@ -891,9 +896,9 @@
   }
 
   function fresh() {
-    const s = sheet(`<h2>Start a new reel?</h2><p class="sub">${cur === 'mine' ? 'Your finished videos stay in My videos. The clips and edits for this reel are cleared.' : 'This puts the sample back how it was.'}</p><button class="btn gold wide" id="yes1">Start a new reel</button><button class="btn soft wide" id="no1">Not yet</button>`);
+    const s = sheet(`<h2>Start a new reel?</h2><p class="sub">${cur === 'mine' ? 'Your finished videos stay in My videos. The clips and edits for this reel are cleared. Your profile stays.' : 'This puts the sample back how it was.'}</p><button class="btn gold wide" id="yes1">Start a new reel</button><button class="btn soft wide" id="no1">Not yet</button>`);
     $('#no1', s.el).onclick = s.close;
-    $('#yes1', s.el).onclick = async () => { s.close(); if (cur === 'sample') DB.del('done-sample'); if (cur === 'sample') P.sample = await makeSample(); else { P.mine.clips.forEach((c) => forget(c.id)); P.mine = blank(); } editId = ''; saveNow(); go('clips'); };
+    $('#yes1', s.el).onclick = async () => { s.close(); if (cur === 'sample') DB.del('done-sample'); if (cur === 'sample') P.sample = await makeSample(); else { const was = P.mine; was.clips.forEach((c) => forget(c.id)); P.mine = blank(); P.mine.info = was.info; if (was.flyer) P.mine.flyer = was.flyer; } editId = ''; saveNow(); go('clips'); };
   }
 
   /* ---------- exports: the one payment gives 3, Starter gives 1 a month, Pro gives 5 a month (set in pay.js) ---------- */

@@ -154,7 +154,7 @@ window.Team = function (A) {
   /* ---------- sign up and log in ---------- */
   const field = (id, name, ph, more) => `<label class="f"><span>${name}</span><input id="${id}" placeholder="${ph}" ${more || ''}></label>`;
   // Full years since the birthday, or null if it isn't a real one. The birthday itself is never saved.
-  const age = (v) => { const b = v ? new Date(v + 'T00:00') : null, d = new Date(); if (!b || isNaN(b) || b > d || b.getFullYear() < d.getFullYear() - 100) return null; return d.getFullYear() - b.getFullYear() - (d.getMonth() < b.getMonth() || (d.getMonth() === b.getMonth() && d.getDate() < b.getDate()) ? 1 : 0); };
+  const age = (v) => { const b = v ? new Date(v + 'T00:00') : null, d = new Date(); if (!b || isNaN(b) || b.getDate() !== +v.slice(8, 10) || b > d || b.getFullYear() < d.getFullYear() - 100) return null; return d.getFullYear() - b.getFullYear() - (d.getMonth() < b.getMonth() || (d.getMonth() === b.getMonth() && d.getDate() < b.getDate()) ? 1 : 0); };
   /* The email a parent gets when a player under 18 signs up. The server sends it with a private link, and only that link can make the parent's login. */
   const parentMail = () => { const n = first() || 'Your player'; return { sub: `${n} added you on All Star Reelz`, body: `Hi,\n\n${n} is using All Star Reelz to make a soccer highlight video and email college coaches. They’re under 18, so they added you as their parent.\n\nMake your free login to see how they’re doing: the coaches they’ve emailed, what they’re saying to each other and if they’re hitting their goal.` , foot: `Don’t know ${n}? You can ignore this email.` }; };
   function mailSheet() {
@@ -230,7 +230,7 @@ window.Team = function (A) {
       <div class="look" id="gb"></div>
       <div id="pl9"></div></div><div class="c2">${rows(steps, true)}
       ${own ? `<div><div class="lab">Send a quick note</div><div class="pls">${NUDGE.map((t, i) => `<button class="pl" data-n="${i}">${t}</button>`).join('')}</div></div><button class="btn soft wide" id="lo">Log out</button>` : ''}</div></div></div>`;
-    if (m.goal) $('#gb', root).innerHTML = coach.goalCard().replace('A few emails a day adds up fast.', 'Nothing sent yet today.').replace(' Keep it going.', ' so far.').replace('Keep your streak going.', 'On a streak.').replace(' See you tomorrow.', '');
+    if (m.goal) $('#gb', root).innerHTML = coach.goalCard().replace('A few emails a day adds up fast.', 'Nothing sent yet today.').replace('. Keep it going.', ' so far.').replace('Keep your streak going.', 'On a streak.').replace(' See you tomorrow.', '');
     coach.parentList($('#pl9', root)); if ($('#pe', root)) $('#pe', root).onclick = mailSheet; if (own) { $('#lo', root).onclick = out; $$('[data-n]', root).forEach((b) => (b.onclick = () => { if (Cloud.on) Cloud.nudge(NUDGE[+b.dataset.n]).catch((e) => toast(Cloud.why(e))); else a.nudge = NUDGE[+b.dataset.n]; save(); $$('[data-n]', root).forEach((x) => x.setAttribute('aria-pressed', x === b)); toast(`${n} will see it next time they open Home`); })); }
   };
 

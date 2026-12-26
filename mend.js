@@ -1,5 +1,12 @@
 /* Checks everything that comes back from a save before the app uses it.
    A save can be old, cut off or damaged. Each value is kept if it makes sense and replaced with a safe one if it doesn't, so a bad save can never stop the app from opening. */
+/* What counts as a real grad year, GPA and height. Used wherever a player types one. */
+window.Check = {
+  num: (v) => { const p = String(v).replace(',', '.').replace(/[^\d.]/g, '').split('.'); return (p.length > 1 ? p[0] + '.' + p.slice(1).join('') : p[0]).slice(0, 5); },
+  year: (v) => /^\d{4}$/.test(String(v).trim()) && +v >= 1990 && +v <= new Date().getFullYear() + 8,
+  gpa: (v) => /^\d?(\.\d{1,3})?$/.test(String(v).trim()) && +v > 0 && +v <= 6,   // some schools weight past 5
+  height: (v) => /^(?:[3-7]\s*(?:'|’|′|ft\.?|feet|foot|-|\.)?\s*(?:1[01]|\d)?(?:\.\d+|\s?½)?\s*(?:"|“|”|″|''|’’|in\.?|inch(?:es)?)?|[4-8]\d\s*(?:"|”|in\.?|inch(?:es)?)|(?:1[2-9]\d|2[0-2]\d)\s*(?:cm)?|[12][.,]\d{1,2}\s*m)$/i.test(String(v).trim())
+};
 window.Mend = function (blank) {
   'use strict';
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), arr = (v) => (Array.isArray(v) ? v : []), fin = (v) => typeof v === 'number' && isFinite(v);
@@ -11,7 +18,7 @@ window.Mend = function (blank) {
 
   function info(v) {
     const b = blank.info(), o = obj(v), r = like(b, o); r.photo = pic(o.photo); r.orig = pic(o.orig); r.stats = stats(o.stats, b.stats); r.color = hex(o.color, b.color); r.pz = num(o.pz, 60, 400, 100); r.px = num(o.px, -100, 100, 0); r.py = num(o.py, -100, 100, 0);
-    if (!Graphics.FORMS[r.form] || !Object.prototype.hasOwnProperty.call(Graphics.FORMS, r.form)) r.form = b.form; r.spots = arr(o.spots).filter((s) => typeof s === 'string'); r.also = arr(o.also).filter((s) => typeof s === 'string' && s).map((s) => s.slice(0, 30)).slice(0, 2); r.college = /^(19|20)\d\d$/.test(r.college) ? r.college : ''; return r;
+    if (!Graphics.FORMS[r.form] || !Object.prototype.hasOwnProperty.call(Graphics.FORMS, r.form)) r.form = b.form; r.spots = arr(o.spots).filter((s) => typeof s === 'string'); r.also = arr(o.also).filter((s) => typeof s === 'string' && s).map((s) => s.slice(0, 30)).slice(0, 2); r.college = /^(19|20)\d\d$/.test(r.college) ? r.college : ''; if (r.gpa && !window.Check.gpa(r.gpa)) r.gpa = ''; return r;
   }
   function track(t) {
     if (!t || typeof t !== 'object') return null; const three = (l) => arr(l).filter((k) => Array.isArray(k) && k.length >= 3 && k.slice(0, 3).every(fin)), keys = three(t.keys).sort((a, b) => a[0] - b[0]); if (keys.length < 2) return null;
@@ -27,7 +34,8 @@ window.Mend = function (blank) {
   function reel(v) {
     const b = blank.reel(), o = obj(v), m = obj(o.marker), ids = new Set(), r = { ...b, clips: arr(o.clips).map(clip).filter((c) => c && !ids.has(c.id) && ids.add(c.id)).slice(0, 60), info: info(o.info), paid: 0 };
     r.marker = { kind: ['arrow', 'spotlight', 'circle'].includes(m.kind) ? m.kind : 'arrow', color: hex(m.color, '#e3222b'), size: num(m.size, 70, 160, 100) }; if (fin(m.gap)) r.marker.gap = num(m.gap, 0, 1, 0.45);
-    if (window.MUSIC.some((q) => q.k === o.music)) r.music = o.music; if (fin(o.done)) r.done = o.done; return r;
+    if (window.MUSIC.some((q) => q.k === o.music)) r.music = o.music; if (fin(o.done)) r.done = o.done;
+    const f = o.flyer; if (f && typeof f === 'object' && Array.isArray(f.games)) r.flyer = { look: ['dark', 'clean', 'games'].includes(f.look) ? f.look : 'dark', event: str(f.event, 50), num: str(f.num, 3), auto: str(f.auto, 2000), ev: str(f.ev, 60), games: f.games.filter((g) => g && typeof g === 'object').slice(0, 5).map((g) => ({ t: str(g.t, 24), w: str(g.w, 30), v: str(g.v, 30) })) }; return r;
   }
   const plan = (v) => { const p = obj(v); return window.PAY.plans.some((q) => q.key === p.key) && p.at > 0 ? { ...p, at: num(p.at, 1, 9e15, Date.now()) } : null; };
   function box(v) {
