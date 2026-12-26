@@ -26,6 +26,8 @@ window.HELP = {
       ["Do coaches see my email address?", "Yes. Emails go out from your own Gmail or Outlook, so coaches reply right to your inbox."],
       ["What is Smart Sender?", "It sends your emails when coaches are likely at their desks. That means weekdays during work hours, never on a big holiday like Christmas. They go out one at a time, spaced out the way a person would send them. Each coach gets a real, personal email from your own address, and you never look like a mailing list. Go to Advice to see what’s on the way or stop it."],
       ["What do coaches get?", "Your email, your player profile and your reel, made out to that coach."],
+      ["Why do I need a YouTube link?", "Coaches want to see you play, and email can’t play a video. Your reel shows up as a picture they tap to watch on YouTube, so every email needs the link."],
+      ["How do I get my YouTube link?", "Save your reel, then upload it to YouTube and set it to Unlisted. Don’t pick Private, or coaches can’t open it. Tap Share, copy the link and paste it in your player profile."],
       ["How do I add my game schedule?", "Open your Profile and tap Your games. Add each game or showcase with the date and place. The next ones go in every coach email, and old ones drop off by themselves."],
       ["Can coaches see my GPA or test scores?", "Only if you turn them on in your profile. They’re hidden until you do."],
       ["A coach wrote back. What now?", "Go to Advice and add a screenshot of the chat, or ask a question. We tell you if it looks real, what they want, and write a reply you can change."],
