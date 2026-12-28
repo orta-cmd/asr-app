@@ -28,7 +28,8 @@ window.Ask = function (A) {
     };
     const say = async (t) => {
       t = t.trim(); if (!t) return; talk.forEach((m) => delete m.more); talk.push({ me: 1, t }); talk = talk.slice(-30);
-      const exact = ALL.find((r) => r.q === t), hit = exact ? [exact] : find(t);
+      const exact = ALL.find((r) => r.q === t), hit = exact ? [exact] : find(t), safe = !exact && window.safeTalk(t, 1);
+      if (safe) { talk.push({ t: safe.a }); return chat(); }   // safety first, the same answers as the advice chat
       if (PERSON.test(t) && !exact) { talk.push({ t: 'Sure. Leave a message and a real person will get back to you by email.' }); chat(); return form(t); }
       let ai = ''; if (!exact && window.AI && window.AI.help) try { ai = await window.AI.help(t); } catch (e) { /* use the help page */ }
       if (ai) talk.push({ t: String(ai).slice(0, 1200) });
