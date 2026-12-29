@@ -136,7 +136,7 @@ window.coachSafe = (t) => {
 /* NEED HELP NOW. A free list of real people to call. It opens from the price screens, Help and any safety answer. No account, no plan. */
 window.helpNow = (sheet) => {
   const L = [['tel:911', 'Call 911', 'You’re in danger right now'], ['tel:988', 'Call 988', 'You feel like hurting yourself, or you’re not okay. Free, day or night'], ['sms:988', 'Text 988', 'Same help, if you’d rather type'], ['tel:8335877233', 'Call SafeSport, 833-587-7233', 'A coach did or said something wrong'], ['tel:8006564673', 'Call RAINN, 800-656-4673', 'Someone touched you or hurt you'], ['tel:8008435678', 'Call 800-843-5678', 'Someone has private pictures of you, or is asking for them']];
-  const s = sheet(`<h2>Need help now?</h2><p class="sub">Tell a parent or another adult you trust first. These are free too. You don’t need a plan.</p><div class="group links help9">${L.map((q) => `<a class="prow" href="${q[0]}"><span><b>${q[1]}</b><small>${q[2]}</small></span></a>`).join('')}</div><p class="note" style="padding:0">These numbers work in the US. Anywhere else, call your local emergency number.</p><button class="btn soft wide" id="hx9">Close</button>`);
+  const s = sheet(`<h2>Need help now?</h2><p class="sub">Tell a parent or another adult you trust first. These are free for everyone.</p><div class="group links help9">${L.map((q) => `<a class="prow" href="${q[0]}"><span><b>${q[1]}</b><small>${q[2]}</small></span></a>`).join('')}</div><p class="note" style="padding:0">These numbers work in the US. Anywhere else, call your local emergency number.</p><button class="btn soft wide" id="hx9">Close</button>`);
   s.el.querySelector('#hx9').onclick = s.close; return s;
 };
 })();
