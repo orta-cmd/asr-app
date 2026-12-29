@@ -350,7 +350,8 @@ body.lux::before { content: ""; position: fixed; z-index: -1; inset: 0; height: 
 #tabs button { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; border-radius: 21px; color: #c9c9cb; transition: background-color .2s, color .2s; } #tabs svg { width: 23px; height: 23px; } #tabs span { font-size: 13px; font-weight: 600; line-height: 1.1; } #tabs [aria-current] { color: #fff; } #tabs button:active { background: rgba(255,255,255,.1); }
 #tabs em { position: absolute; top: 3px; left: calc(50% + 7px); min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #fff; color: #0b0b0b; font: 700 12px/19px Inter, sans-serif; text-align: center; }
 .tabbed .dock { padding-bottom: calc(90px + var(--safe-b)); } .tabbed .screen { padding-bottom: calc(196px + var(--safe-b)); } .tabbed .hero ~ .screen { padding-bottom: calc(110px + var(--safe-b)) !important; } .tabbed .hero .in { padding-bottom: calc(104px + var(--safe-b)); }
-@media (hover: none) { body:has(#view input:not([type=checkbox]):focus, #view textarea:focus) #tabs { display: none; } }
+@media (hover: none) { body.typing #tabs { display: none; } }
+@media (max-width: 999px) { .c2.finding { min-height: 100vh; min-height: 100dvh; align-content: start; } }
 /* profile made out to one coach, with the reel inside */
 .vid { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px rgba(255,255,255,.24); } .vid img, .vid iframe { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; } .vid span { position: absolute; inset: 0; margin: auto; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #0b0b0b; box-shadow: 0 8px 26px rgba(0,0,0,.5); } .vid span svg { width: 26px; height: 26px; }
 .two .prow .av { background: rgba(255,255,255,.1); } .gets { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; } .gets li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; } .gets svg { width: 20px; height: 20px; margin-top: 3px; }
@@ -644,3 +645,8 @@ body.look-gold::before, body.look-gold:not(.own)::before { background: #000 !imp
 .ptxt { white-space: pre-wrap; font-size: 16px; line-height: 1.5; } .ptxt u { color: #0b57d0; }
 .paper .vid { border-radius: 14px; box-shadow: none; } .pme { border-top: 1px solid #e6e6e6; padding-top: 16px; } .pme img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none; background: #eee; } .pme img.cut { object-position: 50% 0; }
 .paper dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; } .paper dt { font-size: 14px; color: #5f6368; } .paper dd { margin: 0; font-weight: 600; }
+/* Safety: the free help link, and the screen for a coach's message that isn't safe. */
+.sos { color: var(--t2); font-size: 15px; min-height: 44px; justify-self: start; text-align: left; padding: 0; text-decoration: underline; text-underline-offset: 3px; } .bub .sos { display: block; color: var(--gold2); }
+.help9 .prow { grid-template-columns: minmax(0, 1fr); color: inherit; text-decoration: none; padding: 12px 18px; } .help9 .prow + .prow { border-top: 1px solid var(--line) !important; } .help9 b { color: var(--gold2); }
+.stop9 p { font-size: 18px; line-height: 1.5; } .akb { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 16px; } .sense.danger b { color: #ffaaa2; }
+.look1 > div { grid-template-columns: minmax(0, 1fr); padding: 12px 18px; }

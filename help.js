@@ -32,6 +32,7 @@ window.HELP = {
       ["Can coaches see my GPA or test scores?", "Only if you turn them on in your profile. They’re hidden until you do."],
       ["A coach wrote back. What now?", "Go to Advice and add a screenshot of the chat, or ask a question. We tell you if it looks real, what they want, and write a reply you can change."],
       ["Can the app see if a coach answered?", "No. We never read your inbox, so check your email. When a coach writes back, add a screenshot in Advice."],
+      ["Can I post my reel on Snapchat or Instagram?", "Yes, but most coaches won’t find it there. Put it on YouTube and email coaches that link. If a coach wants to talk on Snapchat, tell a parent first."],
       ["Is this camp email really about me?", "Add the email in Advice. We check if it looks like it went to a lot of players."]
     ] },
     { name: "Fixing a problem", questions: [
@@ -56,3 +57,5 @@ window.HELP = {
     ] }
   ]
 };
+/* The website only shows the online price, so this question is only for the phone app. */
+if (!(window.PAY || {}).both) window.HELP.topics.forEach(function (t) { t.questions = t.questions.filter(function (q) { return q[0] !== "Why are there two prices?"; }); });

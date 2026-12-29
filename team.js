@@ -14,7 +14,7 @@ window.Team = function (A) {
     return [
       { t: 'Make your reel', s: v ? `${plural(v, 'video')} finished` : r.done ? 'Finished' : m.link.trim() ? 'Linked' : n ? `${plural(n, 'clip')}, ${k} tracked` : 'Add clips and track yourself', ok: !!(r.done || v || m.link.trim()), go: () => go('studio'), btn: n ? 'Continue your reel' : 'Make your reel' },
       { t: 'Finish your profile', s: l ? `${plural(l, 'thing')} left` : 'Ready for coaches', ok: !l, go: () => go('profile'), btn: 'Finish your profile' },
-      { t: 'Email coaches', s: sent().length ? `${sent().length} sent` : 'Start with 3 schools you like', ok: sent().length > 0, lk: coach.plan() ? '' : 'Starter', go: () => go('coaches'), btn: 'Find coaches' },
+      { t: 'Email coaches', s: [sent().length && `${sent().length} sent`, coach.queue().length && `${coach.queue().length} scheduled`].filter(Boolean).join(', ') || 'Start with 3 schools you like', ok: sent().length + coach.queue().length > 0, lk: coach.plan() ? '' : 'Starter', go: () => go('coaches'), btn: 'Find coaches' },
       { t: 'Set a daily goal', s: m.goal ? `${m.goal.n} a day` : 'A few a day adds up fast', ok: !!m.goal, lk: coach.plan() && coach.plan().key === 'all' ? '' : 'Pro', go: () => coach.goal(() => go('home')), btn: 'Set your daily goal' }
     ];
   }
@@ -34,7 +34,7 @@ window.Team = function (A) {
     if (acct().nudge) return `From your parent: “${acct().nudge}”`;
     if (w && steps[2].ok) return w === 1 ? 'You have a coach to answer. Today if you can.' : `You have ${w} coaches to answer. Today if you can.`;
     if (m.goal) { const p = coach.pace(); return !p.need ? 'Today’s emails are done. Nice work.' : p.today ? `Good start. ${p.need} more to go today.` : `${p.need} coaches to email today.`; }
-    return ['Start with your reel.', 'Next is your profile, so coaches know who you are.', 'Time to reach out. Pick a few schools you like.', 'Your first emails are out. Keep it going.'][next < 0 ? 3 : next];
+    return ['Start with your reel.', 'Next is your profile, so coaches know who you are.', 'Time to reach out. Pick a few schools you like.', sent().length ? 'Your first emails are out. Keep it going.' : 'Your first emails are scheduled. Nice work.'][next < 0 ? 3 : next];
   }
   const rows = (steps, look) => { const now = steps.findIndex((s) => !s.ok); return `<div class="group path">${steps.map((s, i) => `<${look ? 'div' : 'button'} class="prow ${s.ok ? 'ok' : ''} ${i === now ? 'now' : ''}" data-i="${i}"><i>${s.ok ? ic('check') : i + 1}</i><span><b>${s.t}${s.lk && !look ? `<em class="lk">${s.lk}</em>` : ''}</b><small>${esc(s.s)}</small></span>${look ? '' : ic('next')}</${look ? 'div' : 'button'}>`).join('')}</div>`; };
 
@@ -76,7 +76,7 @@ window.Team = function (A) {
     s.sent.forEach((q) => {
       const z = q.msgs[q.msgs.length - 1], got = q.msgs.some((x) => !x.me), open = () => coach.open(q.id);
       if (!z.me) { if (Date.now() - z.at < 14 * DAY) l.push({ i: 'chat', t: `Answer ${name(q)}`, s: Date.now() - z.at > 2 * DAY ? 'It’s been a few days. Answer today.' : 'Open it and we’ll help you write back.', at: z.at, go: open }); }
-      else if (!got && !q.practice && Date.now() - q.at > 7 * DAY) l.push({ i: 'mail', t: `Follow up with ${q.school}`, s: 'It’s been a week. If they haven’t written back, send a short note.', at: q.at + 7 * DAY, go: open });
+      else if (!got && !q.practice && Date.now() - q.at > 7 * DAY) l.push({ i: 'mail', t: `Follow up with ${coach.the(q.school)}`, s: 'It’s been a week. If they haven’t written back, send a short note.', at: q.at + 7 * DAY, go: open });
     });
     if (s.goal) { const p = coach.pace(s); if (p.need) l.push({ i: 'target', t: `${p.need} more email${p.need === 1 ? '' : 's'} today`, s: p.run ? `Keep your ${p.run} day streak going.` : 'Hit your daily goal.', at: Math.max(new Date().setHours(0, 0, 0, 0), s.goal.at), go: () => go('coaches') }); }
     if (xp() >= XP.goal) l.push({ i: 'spark', t: 'You earned a free ASR recruitment shirt', s: 'Pick your size on Home.', at: acct().at, go: () => go('home') });
@@ -103,7 +103,7 @@ window.Team = function (A) {
 
   /* ---------- help. The words live in help.js ---------- */
   screens.help = (root) => {
-    const h = window.HELP; root.innerHTML = `<div class="screen slim enter"><div class="head"><h1>Help</h1></div><div class="panel" style="gap:24px">${h.topics.map((t) => `<div><div class="lab">${esc(t.name)}</div><div class="group faq">${t.questions.map((q) => `<details><summary><b>${esc(q[0])}</b>${ic('down')}</summary><p>${esc(q[1])}</p></details>`).join('')}</div></div>`).join('')}${h.contact ? `<a class="btn soft wide" href="mailto:${esc(h.contact)}">Email us</a>` : ''}</div></div>`;
+    const h = window.HELP; root.innerHTML = `<div class="screen slim enter"><div class="head"><h1>Help</h1></div><div class="panel" style="gap:24px"><button class="btn soft wide" id="hn9">Need help now?</button>${h.topics.map((t) => `<div><div class="lab">${esc(t.name)}</div><div class="group faq">${t.questions.map((q) => `<details><summary><b>${esc(q[0])}</b>${ic('down')}</summary><p>${esc(q[1])}</p></details>`).join('')}</div></div>`).join('')}${h.contact ? `<a class="btn soft wide" href="mailto:${esc(h.contact)}">Email us</a>` : ''}</div></div>`; $('#hn9', root).onclick = () => window.helpNow(sheet);
   };
 
   /* ---------- the background after sign in: their own photo, name or team color, blurred. Made on this device ---------- */
@@ -148,7 +148,9 @@ window.Team = function (A) {
     if (done) { acct().set = 1; save(); setTimeout(() => { const n = $('#su8', root); if (n) { n.classList.add('gone'); setTimeout(() => n.remove(), 460); } }, 2200); }
     if ($('#nx', root)) $('#nx', root).onclick = todo.go; if ($('#rp', root)) $('#rp', root).onclick = () => coach.open(wrote.id); if ($('#rp2', root)) $('#rp2', root).onclick = () => go('inbox'); if ($('#rl', root)) $('#rl', root).onclick = steps[0].go;
     $$('.path [data-i]', root).forEach((b) => (b.onclick = (now || steps)[+b.dataset.i].go)); $('#sm', root).onclick = () => { use('sample'); go('clips'); };
-    if (acct().tour) { acct().tour = 0; save(); setTimeout(tour, 700); }
+    if (acct().tour) { acct().tour = 0; save();
+      // Tapped something already? Then they know where they're going, so the tour stays out of the way. It's still under Account.
+      const no = () => { clearTimeout(wait); ['pointerdown', 'keydown', 'hashchange'].forEach((k) => removeEventListener(k, no, true)); }, wait = setTimeout(() => { no(); if (location.hash === '#home' || !location.hash) tour(); }, 700); ['pointerdown', 'keydown', 'hashchange'].forEach((k) => addEventListener(k, no, true)); }
   }
 
   /* ---------- sign up and log in ---------- */
@@ -193,10 +195,16 @@ window.Team = function (A) {
     $('form', root).onsubmit = (e) => {
       e.preventDefault(); const n = $('#jn', root), m = $('#je', root), p = $('#jp', root), low = (i) => i.value.trim().toLowerCase(), bad = (i, t) => { toast(t); i.focus(); };
       if (!n.value.trim()) return bad(n, 'Add your first name'); if (!mail(low(m))) return bad(m, 'Check your email address'); const ph = Cloud.on ? telOk(root) : ''; if (Cloud.on && !ph) return;
-      const b = $('#jb', root), y = age(b.value), kid = teen(); if (y == null) return bad($('#jbm', root), 'Check your birthday'); /* Once the age screen says no, it keeps saying no on this device, so a child can't just pick another year. Only a yes or no flag is kept, never the birthday. */ if (y < 13 || localStorage.getItem('asr-age-no')) { try { localStorage.setItem('asr-age-no', '1'); } catch (x) {} const s = sheet('<h2>You need to be 13 or older</h2><p class="sub">You can’t make an account yet. Nothing was saved.</p><button class="btn gold wide">OK</button>'); $('.btn', s.el).onclick = s.close; return; }
+      const b = $('#jb', root), y = age(b.value), kid = teen(); if (y == null) return bad($('#jbm', root), 'Check your birthday'); /* Once the age screen says no, it keeps saying no on this device, so a child can't just pick another year. Only a yes or no flag is kept, never the birthday. */ if (y < 13 || localStorage.getItem('asr-age-no')) {
+        const no = () => { try { localStorage.setItem('asr-age-no', '1'); } catch (x) {} const s = sheet('<h2>You need to be 13 or older</h2><p class="sub">You can’t make an account yet. We didn’t save your birthday. This device only remembers that the answer was under 13.</p><p class="sub">Is that wrong? Ask a parent to send us a message.</p><button class="btn gold wide" id="ok5">OK</button><button class="btn soft wide" id="pm5">Get help from a parent</button>'); $('#ok5', s.el).onclick = s.close; $('#pm5', s.el).onclick = () => { s.close(); setTimeout(() => A.person('I’m a parent. My player is 13 or older, but the app says they’re too young to sign up.'), 480); }; };
+        if (localStorage.getItem('asr-age-no')) return no();
+        // One wrong digit is easy to type, so check before saying no for good.
+        const s = sheet(`<h2>Is this right?</h2><p class="sub">You typed ${esc(new Date(b.value + 'T00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }))}. That makes you ${y}.</p><button class="btn gold wide" id="fx5">Fix my birthday</button><button class="btn soft wide" id="ys5">Yes, that’s right</button>`);
+        $('#fx5', s.el).onclick = () => { s.close(); const i = $('#jby', root); i.focus(); i.select(); }; $('#ys5', s.el).onclick = () => { s.close(); setTimeout(no, 480); }; return;
+      }
       $('#pb', root).hidden = !kid; if (kid && !mail(low(p))) return bad(p, 'Add your parent’s email address'); if (kid && low(m) === low(p)) return bad(p, 'Use a different email for your parent');
       if (Cloud.on) return Cloud.login(ph, { name: n.value.trim(), email: low(m), offers: $('#jo', root).checked, birth: b.value, parent: kid ? low(p) : '', from: invited() }, (r) => { if (r.role === 'parent') return go('parent'); use('mine'); if (!r.fresh) return go('home'); acct().tour = 1; acct().from = invited(); if (!mine().info.first) mine().info.first = n.value.trim(); save(); go('setup'); });
-      const make = () => { state().acct = { name: n.value.trim(), email: low(m), parent: kid ? low(p) : '', adult: kid ? 0 : 1, pin: 0, pname: '', at: Date.now(), in: 1, tour: 1, from: invited() }; if (!mine().info.first) mine().info.first = n.value.trim(); use('mine'); save(); go('setup'); };
+      const make = () => { coach.mail().step = 0; state().acct = { name: n.value.trim(), email: low(m), parent: kid ? low(p) : '', adult: kid ? 0 : 1, pin: 0, pname: '', at: Date.now(), in: 1, tour: 1, from: invited() }; if (!mine().info.first) mine().info.first = n.value.trim(); use('mine'); save(); go('setup'); };
       if (a && a.email !== low(m)) { const s = sheet(`<h2>Replace the account on this device?</h2><p class="sub">${esc(a.email)} is already set up here. The reel and messages on this device stay.</p><button class="btn gold wide" id="y9">Replace it</button><button class="btn soft wide" id="n9">Cancel</button>`); $('#y9', s.el).onclick = () => { s.close(); make(); }; $('#n9', s.el).onclick = s.close; return; }
       make();
     };
@@ -211,7 +219,7 @@ window.Team = function (A) {
   /* ---------- account ---------- */
   screens.account = (root) => {
     use('mine'); const a = acct(), line = (id, icon, t, s) => `<button class="prow" id="${id}"><div class="av">${ic(icon)}</div><span><b>${t}</b><small>${esc(s)}</small></span>${ic('next')}</button>`;
-    root.innerHTML = `<div class="screen slim enter"><div class="head"><h1>Account</h1><p class="sub">${esc(a.email)}</p></div><div class="panel" style="gap:22px"><div class="c1"><div class="group">${line('pl', 'check', coach.plan() ? `${coach.plan().name} plan` : 'Pricing', A.exportsLeft() ? A.exportsLeft() : `$${A.price()} for ${A.price() < window.PAY.reel.price ? 'another' : 'your'} video`)}${line('vd', 'film', 'My videos', state().vids.length ? `${state().vids.length} saved` : 'None yet')}${line('fl', 'person', 'Showcase flyer', 'Print one for coaches')}${line('iv', 'up', 'Invite friends', `${num(XP.friend)} XP for each one`)}</div><div class="group">${line('em', 'mail', coach.box(), 'Your emails go out from here')}${a.parent ? line('pr', 'check', 'Your parent', a.pin ? `${a.pname || a.parent} is watching your progress` : 'Hasn’t made a login yet') : ''}${line('bg', 'spark', 'Your background', 'Your photo, name or color')}</div></div><div class="c2"><div class="group">${line('lhp', 'chat', 'Help', 'Quick answers')}${line('tr', 'target', 'Show me around', 'Take the tour again')}</div>${Cloud.on ? `<div style="display:grid;gap:10px">${offers('ao', a.offers)}</div>` : ''}${window.followHtml()}<button class="btn soft wide" id="lo">Log out</button><div class="fine quiet"><button data-g="privacy">Privacy</button><button data-g="terms">Terms</button><button id="dl">Delete my account</button></div></div></div></div>`;
+    root.innerHTML = `<div class="screen slim enter"><div class="head"><h1>Account</h1><p class="sub">${esc(a.email)}</p></div><div class="panel" style="gap:22px"><div class="c1"><div class="group">${line('pl', 'check', coach.plan() ? `${coach.plan().name} plan` : 'Pricing', A.exportsLeft() ? A.exportsLeft() : `$${A.price()} for ${state().bought || coach.plan() ? 'another' : 'your'} video`)}${line('vd', 'film', 'My videos', state().vids.length ? `${state().vids.length} saved` : 'None yet')}${line('fl', 'person', 'Showcase flyer', 'Print one for coaches')}${line('iv', 'up', 'Invite friends', `${num(XP.friend)} XP for each one`)}</div><div class="group">${line('em', 'mail', coach.box(), 'Your emails go out from here')}${a.parent ? line('pr', 'check', 'Your parent', a.pin ? `${a.pname || a.parent} is watching your progress` : 'Hasn’t made a login yet') : ''}${line('bg', 'spark', 'Your background', 'Your photo, name or color')}</div></div><div class="c2"><div class="group">${line('lhp', 'chat', 'Help', 'Quick answers')}${line('tr', 'target', 'Show me around', 'Take the tour again')}</div>${Cloud.on ? `<div style="display:grid;gap:10px">${offers('ao', a.offers)}</div>` : ''}${window.followHtml()}<button class="btn soft wide" id="lo">Log out</button><div class="fine quiet"><button data-g="privacy">Privacy</button><button data-g="terms">Terms</button><button id="dl">Delete my account</button></div></div></div></div>`;
     $$('[data-g]', root).forEach((b) => (b.onclick = () => go(b.dataset.g)));
     $('#dl', root).onclick = () => { const s = sheet(`<h2>Delete your account?</h2><p class="sub">This erases your account, profile, clips, finished videos and messages ${Cloud.on ? 'everywhere, on every device' : 'from this device'} right away. It can’t be undone.</p>${state().vids.length ? '<p class="sub">Save any videos you want to keep first.</p>' : ''}${coach.plan() ? '<p class="sub">Cancel your monthly plan first. Deleting your account doesn’t stop the billing. You can cancel under Account, then your plan.</p>' : ''}<button class="btn danger wide" id="dy">Delete everything</button><button class="btn soft wide" id="dn">Keep my account</button>`); $('#dn', s.el).onclick = s.close; $('#dy', s.el).onclick = (e) => { e.target.disabled = true; e.target.textContent = 'Deleting'; if (!Cloud.on) return A.wipe(); Cloud.erase().then(A.wipe, (x) => { toast(Cloud.why(x)); e.target.disabled = false; e.target.textContent = 'Delete everything'; }); }; };
     if ($('#ao', root)) $('#ao', root).onchange = async (e) => { const i = e.target, on = i.checked; i.disabled = true; try { await Cloud.offers(on); a.offers = on ? 1 : 0; save(); toast(on ? 'You’ll get tips and offers' : 'No more offer texts'); } catch (x) { i.checked = !on; toast(Cloud.why(x)); } i.disabled = false; };
@@ -226,7 +234,7 @@ window.Team = function (A) {
     const next = steps.find((s) => !s.ok);
     const line = p ? (p.need ? `${n} has ${p.need} left today.` : `${n} hit today’s goal.`) : next ? `Next for ${n}: ${next.t.toLowerCase().replace(/\byour\b/g, 'their')}.` : `${n} has everything set up.`;
     root.innerHTML = `<div class="screen slim enter"><div class="panel" style="gap:16px"><div class="head" style="margin:0"><h1>How ${esc(n)} is doing</h1><p class="sub">${own ? esc(line) : 'This is what your parent sees when they log in.'}</p></div>${own || a.pin ? '' : '<button class="btn soft wide" id="pe">See the email they get</button>'}
-      <div class="c1"><div class="tiles two2"><div><b>${all.length}</b><span>Emails sent</span></div><div><b>${all.filter((q) => Date.now() - q.at < 7 * DAY).length}</b><span>This week</span></div></div>
+      <div class="c1"><div class="tiles two2"><div><b>${all.length}</b><span>Emails sent</span></div><div><b>${coach.queue().length || all.filter((q) => Date.now() - q.at < 7 * DAY).length}</b><span>${coach.queue().length ? 'Scheduled' : 'Sent this week'}</span></div></div>
       <div class="look" id="gb"></div>
       <div id="pl9"></div></div><div class="c2">${rows(steps, true)}
       ${own ? `<div><div class="lab">Send a quick note</div><div class="pls">${NUDGE.map((t, i) => `<button class="pl" data-n="${i}">${t}</button>`).join('')}</div></div><button class="btn soft wide" id="lo">Log out</button>` : ''}</div></div></div>`;
@@ -250,18 +258,19 @@ window.Team = function (A) {
     const t = document.createElement('div'), stops = STOPS.filter((s) => s[1] !== '.path' || $('.path')); let i = -1, on = null, raf = 0; t.id = 'tour'; t.innerHTML = '<div class="spot"></div><div class="tip" role="dialog" aria-modal="true" aria-label="Tour" tabindex="-1"></div>'; document.body.append(t);
     const place = () => { if (!on || !on.isConnected) return; const r = on.getBoundingClientRect(), g = 8, sp = $('.spot', t), tip = $('.tip', t), h = innerHeight; sp.style.cssText = `left:${r.left - g}px;top:${r.top - g}px;width:${r.width + g * 2}px;height:${r.height + g * 2}px;border-radius:${Math.min(34, (r.height + g * 2) / 2)}px`; const th = tip.offsetHeight, below = r.bottom + g + 14; tip.style.top = Math.max(12, below + th < h - 12 ? below : r.top - g - 14 - th > 12 ? r.top - g - 14 - th : h - th - 16) + 'px'; };
     const follow = () => { place(); raf = requestAnimationFrame(follow); };
-    let over = false, moving = false; const end = () => { if (over) return; over = true; if (quit === end) quit = null; cancelAnimationFrame(raf); document.removeEventListener('keydown', key, true); t.classList.remove('on'); setTimeout(() => t.remove(), 260); };
+    let over = false, moving = false, mine1 = ''; const away = (e) => { if (e.type === 'hashchange' ? location.hash !== '#' + mine1 : !t.contains(e.target)) end(); };   // they went somewhere on their own, so leave them there
+    const end = () => { if (over) return; over = true; removeEventListener('pointerdown', away, true); removeEventListener('hashchange', away, true); if (quit === end) quit = null; cancelAnimationFrame(raf); document.removeEventListener('keydown', key, true); t.classList.remove('on'); setTimeout(() => t.remove(), 260); };
     const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); end(); } else if (e.key === 'Tab') { const b = $$('button', t), k = b.indexOf(document.activeElement); e.preventDefault(); if (b.length) b[(k + (e.shiftKey ? b.length - 1 : 1)) % b.length].focus(); } };
     // One move at a time, so fast taps can't run past either end.
     const step = async (d) => { if (moving || over) return; moving = true; try { await move(d); } finally { moving = false; } };
     const move = async (d) => {
       i += d; if (i < 0) { i = -1; d = 1; return move(1); } if (i >= stops.length) { end(); return go('home'); } const s = stops[i]; t.classList.remove('on');
-      if (location.hash.slice(1) !== s[0]) go(s[0]); await new Promise((r) => setTimeout(r, 480)); if (over) return;
+      mine1 = s[0]; if (location.hash.slice(1) !== s[0]) go(s[0]); await new Promise((r) => setTimeout(r, 480)); if (over) return;
       on = $$(s[1]).find((n) => n.offsetWidth); if (!on) return move(d); on.scrollIntoView({ block: 'center' }); await new Promise((r) => setTimeout(r, 60)); if (over) return;
       $('.tip', t).innerHTML = `<div><b>${s[2]}</b><p>${s[3]}</p></div><div class="tnav"><button class="text" id="tx9">${i ? 'Back' : 'Skip'}</button><span>${i + 1} of ${stops.length}</span><button class="btn gold" id="tn9">${i === stops.length - 1 ? 'Let’s go' : 'Next'}</button></div>`;
       place(); t.classList.add('on'); const b = $('#tn9', t); b.onclick = () => step(1); $('#tx9', t).onclick = () => (i ? step(-1) : end()); b.focus({ preventScroll: true });
     };
-    quit = end; document.addEventListener('keydown', key, true); follow(); step(1);
+    quit = end; mine1 = 'home'; document.addEventListener('keydown', key, true); addEventListener('pointerdown', away, true); addEventListener('hashchange', away, true); follow(); step(1);
   }
-  return { home, tour, bg, unread };
+  return { home, tour, bg, unread, first };
 };

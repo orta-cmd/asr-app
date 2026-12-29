@@ -14,7 +14,7 @@
   const blankInfo = () => ({ first: '', last: '', position: '', year: '', gpa: '', showGpa: false, also: [], college: '', team: '', stats: [{ n: '', l: 'Goals' }, { n: '', l: 'Assists' }], color: '#d6ac4e', coach: '', contact: '', photo: '', orig: '', cut: false, pz: 100, px: 0, py: 0, showSpots: false, form: '4-3-3', spots: [] });
   const blank = () => ({ clips: [], marker: { kind: 'arrow', color: '#e3222b', size: 100 }, info: blankInfo(), paid: false });
   const KEY = 'asr-reel-1';
-  const blankHire = () => ({ name: '', position: '', year: '', spot: '', link: '', linkN: '', email: '', notes: '', files: [], pic: '', team: '', colors: '', height: '', weight: '', foot: '', stats: [{ n: '', l: '' }], honors: '', gpa: '', showGpa: false, contact: '', coach: '', coachContact: '', useClips: true, ok: false, sent: 0 });
+  const blankHire = () => ({ name: '', position: '', year: '', spot: '', link: '', linkN: '', email: '', notes: '', files: [], pic: '', team: '', colors: '', height: '', weight: '', foot: '', stats: [{ n: '', l: '' }], honors: '', gpa: '', showGpa: false, contact: '', coach: '', coachContact: '', college: '', useClips: true, ok: false, sent: 0 });
   const blankMail = () => ({ from: '', all: false, pick: [], why: {}, body: null, link: '', sent: [], chat: [], pro: null, plan: null, goal: null, games: null, noGames: false });
   let P = { mine: blank(), sample: null, hire: blankHire(), mail: { mine: blankMail(), sample: blankMail() }, acct: null, vids: [], made: [], extra: 0, won: 0, joined: 0, bought: 0, bg: null, shirts: [], seen: 0, notify: null }, cur = 'sample';
   const R = () => P[cur];
@@ -93,12 +93,15 @@
 
   /* ---------- small UI pieces ---------- */
   const SHEETS = new Set(), forget = (id, stay) => { if (!stay) window.Cloud.drop(id); DB.del(id); const u = urls[id]; delete urls[id]; if (u) u.then((s) => URL.revokeObjectURL(s), () => {}); };
-  let toastT; function toast(m) { const n = $('#toast'); n.textContent = m; n.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => n.classList.remove('on'), 3200); }
+  let toastT, toastAt = 0; function toast(m) { const n = $('#toast'); toastAt = Date.now(); if (!m) { clearTimeout(toastT); return n.classList.remove('on'); } n.textContent = m; n.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => n.classList.remove('on'), 3200); }
+  let same9 = null;   // two taps on something slow would open the same box twice
   function sheet(html, opt) {
+    if (same9 && same9.html === html && Date.now() - same9.at < 700 && SHEETS.has(same9.me.close)) return same9.me;
     opt = opt || {}; const v = document.createElement('div'), from = document.activeElement; v.className = 'veil';
     v.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="grab"></div>${html}</div>`;
     $('#over').append(v); const s = $('.sheet', v); s.offsetHeight; v.classList.add('on'); s.focus({ preventScroll: true });
-    let open = true;
+    let open = true; const born = performance.now();
+    v.addEventListener('click', (e) => { if (e.isTrusted && e.detail && performance.now() - born < 450) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);   // the second half of a double tap can't close it or press what just appeared
     const close = () => { if (!open) return; open = false; SHEETS.delete(close); v.addEventListener('click', (e) => { e.stopImmediatePropagation(); e.preventDefault(); }, true); v.classList.remove('on'); s.style.transform = ''; document.removeEventListener('keydown', key); setTimeout(() => v.remove(), calm.matches ? 0 : 460); if (from && from.isConnected) from.focus({ preventScroll: true }); if (opt.onClose) opt.onClose(); };
     const key = (e) => { if (e.key === 'Escape' && !opt.lock) close(); if (e.key === 'Tab') { const f = $$('button:not([disabled]),input,a[href]', s); if (!f.length) return e.preventDefault(); const a = f[0], b = f[f.length - 1]; if (e.shiftKey && (document.activeElement === a || document.activeElement === s)) { e.preventDefault(); b.focus(); } else if (!e.shiftKey && document.activeElement === b) { e.preventDefault(); a.focus(); } } };
     document.addEventListener('keydown', key); SHEETS.add(close);
@@ -119,7 +122,8 @@
     }, { passive: false });
     const let1 = (e) => { const q = d; d = null; if (!q || !q.go) return; s.style.transition = ''; const sp = (q.dy || 0) / Math.max(1, e.timeStamp - q.t); if (!opt.lock && e.type === 'touchend' && (q.dy > 90 || (q.dy > 24 && sp > 0.35))) close(); else s.style.transform = ''; };
     v.addEventListener('touchend', let1); v.addEventListener('touchcancel', let1);
-    return { el: s, close };
+    v.addEventListener('mousedown', (e) => { if (e.detail > 1 && performance.now() - born < 450) e.preventDefault(); }, true);
+    same9 = { html, at: Date.now(), me: { el: s, close } }; return same9.me;
   }
   const segHtml = (items, on, label) => `<div class="seg" role="group" aria-label="${label}"><i style="width:calc((100% - 6px)/${items.length});transform:translateX(${items.findIndex((q) => q[0] === on) * 100}%)"></i>${items.map((q) => `<button data-v="${q[0]}" aria-pressed="${q[0] === on}">${q[1]}</button>`).join('')}</div>`;
   function segOn(root, fn) { const b = $$('button', root); b.forEach((n, i) => n.addEventListener('click', () => { b.forEach((m) => m.setAttribute('aria-pressed', m === n)); $('i', root).style.transform = `translateX(${i * 100}%)`; fn(n.dataset.v); })); }
@@ -145,6 +149,8 @@
     if (name !== 'home' && !side && R().paid) name = 'export';   // a paid reel is final
     if (signed() && P.acct.view === 'parent') name = ['privacy', 'terms', 'help', 'pthread'].includes(name) ? name : 'parent';   // parents see progress and can read messages, nothing else
     else if (!signed() && (['account', 'parent', 'pthread', 'invite', 'notes', 'studio', 'videos'].includes(name) || (P.acct && cur === 'mine' && STEPS.some((s) => s[0] === name)) || (cur === 'mine' && ['coaches', 'letter', 'inbox', 'thread', 'chat', 'profile', 'games', 'majors', 'setup', 'flyer'].includes(name)))) name = P.acct ? 'login' : 'join';
+    if (Date.now() - toastAt > 400) toast('');   // an old message never covers the next page. One that goes with this page stays
+    document.body.classList.remove('typing');
     const dash = name === 'home' && signed();
     side = SIDE[name]; leave.splice(0).forEach((f) => { try { f(); } catch (e) { console.error(e); } }); const prev = screen; screen = name; document.body.classList.add('lux', 'look-gold'); document.body.classList.toggle('bench', !side && name !== 'home'); document.body.dataset.at = name; if (side && prev && !SIDE[prev]) backTo = prev;
     const bar = $('#bar'), i = STEPS.findIndex((s) => s[0] === name);
@@ -171,7 +177,7 @@
   function rail(name, on) {
     let n = $('#rail'); if (!n) { n = document.createElement('aside'); n.id = 'rail'; n.setAttribute('aria-label', 'More'); document.body.append(n); }
     document.body.classList.toggle('rail', on); n.hidden = !on; if (!on) return; const u = team.unread(), a = P.acct, item = (k, i, t, more) => `<button data-r="${k}" ${k === name ? 'aria-current="page"' : ''} title="${t}">${i}<span>${t}</span>${more || ''}</button>`;
-    n.innerHTML = `<button class="rlogo" data-r="home" aria-label="Home"><img src="mark.png" alt="All Star Reelz"></button><div>${item('notes', ic('bell'), 'Notifications', u ? `<em aria-label="${u} new">${u}</em>` : '')}${item('ask', '<i class="rpic q">?</i>', 'Get help')}${item('account', `<i class="rpic">${myPic()}</i>`, esc(a.name || 'Account'))}</div>`;
+    n.innerHTML = `<button class="rlogo" data-r="home" aria-label="Home"><img src="mark.png" alt="All Star Reelz"></button><div>${item('notes', ic('bell'), 'Notifications', u ? `<em aria-label="${u} new">${u}</em>` : '')}${item('ask', '<i class="rpic q">?</i>', 'Get help')}${item('account', `<i class="rpic">${myPic()}</i>`, esc(team.first() || 'Account'))}</div>`;
     $$('[data-r]', n).forEach((b) => (b.onclick = () => (b.dataset.r === 'ask' ? ask && ask.open() : go(b.dataset.r))));
   }
   function tabs(name) {
@@ -228,7 +234,7 @@
     const draw = () => {
       const t = todo().length, ok = ready().length, trim = ready().find((c) => c.long);
       root.innerHTML = `<div class="screen enter"><div class="head"><h1>${r.clips.length ? 'Your clips' : 'Add your clips'}</h1><p class="sub">Long videos are fine, you can trim them here. Your reel plays in this order, best first.${r.clips.length > 1 ? ' Tap the dots on a clip to move it.' : ''}</p></div>${ok ? `<div class="rlen ${over() ? 'bad' : ''}"><span><b>${clock(reelLen())}</b> of 5:00</span><small>${over() ? `Trim ${clock(over())} to fit` : '2 to 4 minutes is best'}</small><i><u style="width:${Math.min(100, (reelLen() / MAX_REEL) * 100)}%"></u></i></div>` : ''}${waiting(r).length ? `<div class="test" style="margin-top:18px"><b>Your edits are here.</b> Tap Add clips and pick the same ${waiting(r).length > 1 ? waiting(r).length + ' videos' : 'video'} from your phone.</div>` : ''}
-      ${r === P.mine ? cloudRow() : ''}<div class="grid${r.clips.length ? '' : ' none'}">${r.clips.map((c, i) => `<div class="clip"><button class="open" data-i="${i}" ${c.status === 'ready' ? '' : 'disabled'}><div class="thumb" data-poster="${c.id}">${c.status === 'bad' ? '' : '<div class="spin"></div>'}${c.dur ? `<span class="pill">${clock(LEN(c))}</span>` : ''}</div><div class="name">${esc(c.name)}</div>${c.status === 'bad' ? `<div class="state bad">${ic('warn')}${esc(c.why)}</div>` : c.status === 'busy' ? '<div class="state">Getting it ready</div>' : c.long ? '<div class="state ok">Trim it first</div>' : tracked(c) ? `<div class="state ok">${ic('check')}Tracked</div>` : '<div class="state">Ready to track</div>'}</button><button class="more tap" data-m="${i}" aria-label="Options for ${esc(c.name)}">${ic('more')}</button></div>`).join('')}
+      ${r === P.mine ? cloudRow() : ''}<div class="grid${r.clips.length ? '' : ' none'}">${r.clips.map((c, i) => `<div class="clip"><button class="open" data-i="${i}" ${c.status === 'ready' ? '' : 'disabled'}><div class="thumb" data-poster="${c.id}">${c.status === 'bad' ? '' : '<div class="spin"></div>'}${c.dur ? `<span class="pill">${clock(LEN(c))}</span>` : ''}</div><div class="name">${esc(c.name)}</div>${c.status === 'bad' ? `<div class="state bad">${ic('warn')}${esc(c.why)}</div>` : c.status === 'busy' ? '<div class="state">Getting it ready</div>' : c.long ? '<div class="state ok">Trim it first</div>' : tracked(c) ? `<div class="state ok">${ic('check')}Tracked</div>` : `<div class="state">${c.half ? 'Started. Tap to keep going' : 'Ready to track'}</div>`}</button><button class="more tap" data-m="${i}" aria-label="Options for ${esc(c.name)}">${ic('more')}</button></div>`).join('')}
       ${r.clips.length - waiting(r).length < MAX_CLIPS ? `<label class="add file">${ic('plus')}Add clips<input type="file" accept="video/*" multiple aria-label="Add clips"></label>` : ''}</div>
       <div class="from"><div class="lab">Bring clips in from</div><div class="group links"><button id="gd"><span>${ic('cloud')}Google Drive</span>${ic('next')}</button><button id="hudl"><span>${ic('film')}Hudl</span>${ic('next')}</button><button id="veo"><span>${ic('film')}Veo</span>${ic('next')}</button><button id="pst"><span>${ic('undo')}Paste a reel</span>${ic('next')}</button></div></div><div class="from"><div class="lab">Need a hand?</div><div class="group links"><button id="tip"><span>${ic('check')}How to organize your clips</span>${ic('next')}</button><button id="hx"><span>${ic('person')}Hire an expert, ${usd}</span>${ic('next')}</button></div></div></div>
       <div class="dock" ${ok ? '' : 'hidden'}><button class="btn gold" id="cta" ${ok ? '' : 'disabled'}>${!ok ? 'Add a clip to start' : trim ? 'Trim ' + esc(trim.name) : t ? `Track yourself in ${t} clip${t > 1 ? 's' : ''}` : 'Pick your marker'}</button></div>`; cloudOn();
@@ -277,12 +283,13 @@
   /* ---------- track list ---------- */
   screens.track = (root) => {
     const r = R(), l = ready(), t = todo(), done = l.length - t.length; if (!l.length) return blankStep(root, 'Nothing to track yet', 'Add a clip first, then come back here.', 'Add clips', 'clips');
+    const go1 = t.find((q) => q.half) || t[0];   // the one they started comes first
     root.innerHTML = `<div class="screen enter"><div class="head"><h1>${!l.length ? 'Nothing to track yet' : t.length ? 'Find yourself' : 'All locked on'}</h1><p class="sub">${!l.length ? 'Add a clip first, then come back here.' : t.length ? `Tap yourself, then hold while the clip plays slowly. ${done} of ${l.length} done.` : 'The marker follows you in every clip.'}</p></div>
-    <div class="grid">${l.map((c) => `<div class="clip"><button class="open" data-i="${r.clips.indexOf(c)}"><div class="thumb" data-poster="${c.id}"><div class="spin"></div><span class="pill">${clock(LEN(c))}</span></div><div class="name">${esc(c.name)}</div>${tracked(c) ? `<div class="state ok">${ic('check')}Tracked</div>` : '<div class="state">Ready to track</div>'}</button></div>`).join('')}</div></div>
-    <div class="dock"><button class="btn gold">${!l.length ? 'Add clips' : t.length ? 'Track ' + esc(t[0].name) : 'Pick your marker'}</button></div>`;
+    <div class="grid">${l.map((c) => `<div class="clip"><button class="open" data-i="${r.clips.indexOf(c)}"><div class="thumb" data-poster="${c.id}"><div class="spin"></div><span class="pill">${clock(LEN(c))}</span></div><div class="name">${esc(c.name)}</div>${tracked(c) ? `<div class="state ok">${ic('check')}Tracked</div>` : `<div class="state">${c.half ? 'Started. Tap to keep going' : 'Ready to track'}</div>`}</button></div>`).join('')}</div></div>
+    <div class="dock"><button class="btn gold">${!l.length ? 'Add clips' : t.length ? (go1.half ? 'Keep tracking ' : 'Track ') + esc(go1.name) : 'Pick your marker'}</button></div>`;
     paintPosters(); needPosters();
     $$('.open').forEach((b) => (b.onclick = () => track(+b.dataset.i, false)));
-    $('.dock .btn').onclick = () => (!l.length ? go('clips') : t.length ? track(r.clips.indexOf(t[0])) : go('marker'));
+    $('.dock .btn').onclick = () => (!l.length ? go('clips') : t.length ? track(r.clips.indexOf(go1)) : go('marker'));
   };
 
   /* ---------- hold to track ---------- */
@@ -302,9 +309,22 @@
     const whole = () => Math.min(H, W / asp), cover = () => Math.max(H, W / asp), closeS = () => ringPx / 1.3 / h;
     const size = () => { const f = fit(cv, 1800); W = f.w; H = f.h; ringPx = Math.min(112, Math.min(W, H) * 0.3); fit(map); };
 
+    // Every time they let go, the work so far is kept with the clip, so a refresh or a closed app never loses it.
+    const pack = (l) => l.map((q) => [+q.t.toFixed(3), +q.x.toFixed(4), +q.y.toFixed(4)]);
+    function keep() { if (mode !== 'hold') return; if (!store().length) { if (!fix) delete c.half; } else c.half = { raw: pack(samples), h, t: +v.currentTime.toFixed(3), p: [+p.x.toFixed(4), +p.y.toFixed(4)], rate, ...(fix ? { fix: [fix.a, fix.b], fs: pack(fix.s) } : {}) }; save(); }
+    function setMore() {
+      const b = c.half, un = (l) => (l || []).map((q) => ({ t: q[0], x: q[1], y: q[2] })); mode = 'more'; aim.s = whole(); aim.x = aim.y = 0.5; ctl.className = 'ctl'; map.style.opacity = 0; chip.style.opacity = 0; v.pause();
+      ctl.innerHTML = `<h2>Keep going?</h2><p class="sub">${b.done ? 'You already tracked this clip. Check it and you’re done.' : `Your tracking is saved up to ${clock(Math.max(0, b.t - T0))}.`}</p><div class="push"><button class="btn gold wide" id="mo">${b.done ? 'Check it' : 'Keep going'}</button><button class="btn soft wide" id="ov">Start over</button></div>`;
+      seek(v, E.clamp(b.t || T0, T0, T1 - 0.08)).catch(() => {});
+      $('#ov', ctl).onclick = async () => { delete c.half; save(); await seek(v, T0).catch(() => {}); setTap(); };
+      $('#mo', ctl).onclick = () => {
+        h = b.h; rate = b.rate || rate; samples = un(b.raw); if (b.done) { mode = 'hold'; return finish(); }
+        fix = b.fix ? { a: b.fix[0], b: b.fix[1], s: un(b.fs) } : null; p = { x: b.p[0], y: b.p[1] }; aim.x = cam.x = p.x; aim.y = cam.y = p.y; v.play().then(() => v.pause()).catch(() => {}); setHold(); setHold.say();
+      };
+    }
     function close(next) { if (!alive) return; alive = false; openTracker = null; cancelAnimationFrame(raf); drop(v); n.classList.add('bye'); document.body.style.overflow = ''; document.removeEventListener('keydown', esck); ro.disconnect(); document.removeEventListener('visibilitychange', away); setTimeout(() => n.remove(), calm.matches ? 0 : 290); if (next) next(); else show(screen); }
     openTracker = close;
-    const away = () => { if (document.hidden && held) { ptr = null; held = false; n.classList.remove('held'); clearTimeout(wait); v.pause(); setHold.say(); } }; document.addEventListener('visibilitychange', away);
+    const away = () => { if (document.hidden && held) { ptr = null; held = false; n.classList.remove('held'); clearTimeout(wait); v.pause(); setHold.say(); keep(); saveNow(); } }; document.addEventListener('visibilitychange', away);
     const esck = (e) => { if (e.key === 'Escape' && !$('.veil')) close(); }; document.addEventListener('keydown', esck); const ro = new ResizeObserver(size); ro.observe(tv);
     $('#x', n).onclick = () => close();
 
@@ -342,14 +362,14 @@
       if (fix) { const s = fix.s; if (s.length > 2) { const a = s[0].t, b = s[s.length - 1].t; samples = samples.filter((q) => q.t < a - 0.1 || q.t > b + 0.1).concat(s); } fix = null; }
       const out = E.process(samples, { aspect: asp, h, lag: lag * rate });
       if (!out) { toast('Hold a little longer'); return setHold(); }
-      out.raw = samples.map((q) => [+q.t.toFixed(3), +q.x.toFixed(4), +q.y.toFixed(4)]); result = out; if (!tracked(c)) { c.track = out; c.h = h; save(); } setCheck();
+      out.raw = samples.map((q) => [+q.t.toFixed(3), +q.x.toFixed(4), +q.y.toFixed(4)]); result = out; if (!tracked(c)) { c.track = out; c.h = h; delete c.half; } else c.half = { raw: out.raw, h, t: T0, p: [p.x, p.y], rate, done: 1 }; save(); setCheck();
     }
     /* step 4: check it */
     function setCheck() {
       mode = 'check'; aim.s = whole(); aim.x = aim.y = 0.5; map.style.opacity = 0; chip.style.opacity = 0; ctl.className = 'ctl'; $('#un', n).disabled = true; v.playbackRate = 1; h = result.h; samples = (result.raw || []).map((q) => ({ t: q[0], x: q[1], y: q[2] }));
       const w = result.raw ? result.weak : [], cut = Math.round(result.shakeCut * 100), left = todo().filter((q) => q !== c);
       ctl.innerHTML = `<div class="scrub" aria-hidden="true"><div class="t"></div>${w.map((q) => `<div class="w" style="left:${((q[0] - T0) / (T1 - T0)) * 100}%;width:${Math.max(3, ((q[1] - q[0]) / (T1 - T0)) * 100)}%"></div>`).join('')}<div class="k"></div></div><h2>${w.length ? (w.length > 1 ? w.length + ' spots to check' : 'One spot to check') : 'Locked on'}</h2><p class="sub">${w.length ? `Your hand jumped at ${clock(w[0][0] - T0)}. Hold again for just that part, or keep it if it looks right.` : cut > 20 ? `We took out ${cut}% of the shake from your hand.` : 'Watch it through. The marker should sit right on you.'}</p><div class="push">${w.length ? `<button class="btn gold wide" id="fx">Fix from ${clock(w[0][0] - T0)}</button><div class="two"><button class="btn soft" id="re">Start over</button><button class="btn soft" id="ok">Keep it</button></div>` : `<button class="btn gold wide" id="ok">${left.length ? 'Next clip' : 'Looks good'}</button><button class="btn soft wide" id="re">Start over</button>`}</div>`;
-      $('#ok', ctl).onclick = () => { c.track = result; c.h = h; save(); const t = todo()[0]; close(() => { if (t) { show(screen); track(r.clips.indexOf(t)); } else if (screen === 'marker') show('marker'); else go('marker'); }); };
+      $('#ok', ctl).onclick = () => { c.track = result; c.h = h; delete c.half; save(); const t = todo()[0]; close(() => { if (t) { show(screen); track(r.clips.indexOf(t)); } else if (screen === 'marker') show('marker'); else go('marker'); }); };
       $('#re', ctl).onclick = async () => { v.pause(); v.loop = false; await seek(v, T0).catch(() => {}); setTap(); };
       const f = $('#fx', ctl); if (f) f.onclick = async () => { v.pause(); v.loop = false; const a = Math.max(T0, w[0][0] - 0.25), q = E.at(result, Math.max(a, result.keys[0][0] + 0.01)); fix = { a, b: w[0][1] + 0.25, s: [] }; await seek(v, a).catch(() => {}); p = { x: q.x, y: q.y }; aim.x = cam.x = p.x; aim.y = cam.y = p.y; setHold(); toast('Hold through the highlighted part'); };
       const s = $('.scrub', ctl); let drag = false; const to = (e) => { const b = s.getBoundingClientRect(); v.currentTime = T0 + E.clamp((e.clientX - b.left) / b.width, 0, 0.995) * (T1 - T0); };
@@ -381,14 +401,14 @@
       if (moved > 8 && mode === 'tap') { aim.x -= dx / (cam.s * asp); aim.y -= dy / cam.s; bound(aim); cam.x = aim.x; cam.y = aim.y; }
     }
     function up(e) {
-      if (mode === 'hold') { if (e.pointerId !== ptr) return; ptr = null; held = false; n.classList.remove('held'); clearTimeout(wait); v.pause(); setHold.say(); return; }
+      if (mode === 'hold') { if (e.pointerId !== ptr) return; ptr = null; held = false; n.classList.remove('held'); clearTimeout(wait); v.pause(); setHold.say(); keep(); return; }
       if (!ptrs.delete(e.pointerId)) return; n.classList.remove('held');
       if (e.type === 'pointerup' && moved < 9 && !ptrs.size) { const b = tv.getBoundingClientRect(), q = toP(e.clientX - b.left, e.clientY - b.top); if (q.x >= 0 && q.x <= 1 && q.y >= 0 && q.y <= 1) setFit(q); }
     }
     [tv, ctl].forEach((el) => { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); });
     tv.addEventListener('wheel', (e) => { if (mode !== 'tap' && mode !== 'fit') return; e.preventDefault(); aim.s = E.clamp(aim.s * Math.exp(-e.deltaY * 0.0015), whole(), H * 7); if (mode === 'fit') { h = ringPx / 1.3 / aim.s; const s = $('input', ctl); s.value = (Math.log(aim.s / H) / Math.log(7)) * 100; range(s); } }, { passive: false });
     n.addEventListener('contextmenu', (e) => e.preventDefault());
-    $('#un', n).onclick = async () => { const u = undo.pop(); if (!u) return; held = false; v.pause(); store().length = u.n; await seek(v, u.t).catch(() => {}); p = { x: u.x, y: u.y }; cam.x = p.x; cam.y = p.y; $('#un', n).disabled = !undo.length; setHold.say(); };
+    $('#un', n).onclick = async () => { const u = undo.pop(); if (!u) return; held = false; v.pause(); store().length = u.n; await seek(v, u.t).catch(() => {}); p = { x: u.x, y: u.y }; cam.x = p.x; cam.y = p.y; $('#un', n).disabled = !undo.length; setHold.say(); keep(); };
 
     let last = 0, raf;
     function tick(now) {
@@ -418,7 +438,7 @@
       }
     }
     size(); ctl.innerHTML = '<div class="spin" style="margin:auto"></div>';
-    fileUrl(c).then((u) => load(v, u, T0)).then(() => { if (!alive) return; asp = v.videoWidth / v.videoHeight; c.dur = v.duration; T1 = Math.min(OUT(c), c.dur); size(); map.style.height = 112 / asp + 'px'; cam.s = aim.s = cover(); loaded = true; if (vfc) v.requestVideoFrameCallback(onFrame); if (tracked(c) && !again) { cam.s = whole(); setCheck(); } else setTap(); raf = requestAnimationFrame(tick); }).catch(() => { if (alive) { toast('This clip couldn’t be opened'); close(); } });
+    fileUrl(c).then((u) => load(v, u, T0)).then(() => { if (!alive) return; asp = v.videoWidth / v.videoHeight; c.dur = v.duration; T1 = Math.min(OUT(c), c.dur); size(); map.style.height = 112 / asp + 'px'; cam.s = aim.s = cover(); loaded = true; if (vfc) v.requestVideoFrameCallback(onFrame); if (c.half && !c.half.done && !(c.half.t > T0 - 0.1 && c.half.t < T1 + 0.1)) delete c.half; if (c.half) { cam.s = whole(); setMore(); } else if (tracked(c) && !again) { cam.s = whole(); setCheck(); } else setTap(); raf = requestAnimationFrame(tick); }).catch(() => { if (alive) { toast('This clip couldn’t be opened'); close(); } });
     track.debug = { get mode() { return mode; }, get p() { return p; }, get samples() { return samples; }, get cam() { return cam; }, get result() { return result; }, v };
   }
 
@@ -588,15 +608,17 @@
     const vids = () => h.files.length, linked = () => (h.link.trim() ? Math.max(0, Math.floor(+h.linkN) || 0) : 0), used = () => vids() + (h.useClips ? mine.length : 0) + linked(), over = `An order holds up to ${X.topClips} clips`, extra = () => Math.max(0, used() - X.maxClips), due = () => '$' + (X.price + extra() * X.extraClip).toFixed(2);
     const line = (a, b) => `<div class="kv"><span>${a}</span><b>${esc(b)}</b></div>`, clips = () => [vids() ? `${vids()} uploaded` : '', h.useClips && mine.length ? `${mine.length} from this app` : '', h.link ? `${linked()} by link` : ''].filter(Boolean).join(', ');
     if (h.sent) {
-      root.innerHTML = `<div class="screen slim enter"><div class="head"><h1>Your order is in</h1><p class="sub">This was a test. Nothing was charged and nothing was sent. In the finished app, ${esc(X.first)} gets your clips and emails you the reel.</p></div><div class="group">${line('Player', h.name)}${line('Title slide', [h.position, 'Class of ' + h.year, h.team].filter(Boolean).join(', '))}${line('Outro contact', h.contact || h.coachContact)}${line('How to spot you', h.spot)}${line('Clips', h.got || '')}${line('Email', h.email)}${h.link ? line('Link', h.link) : ''}${line('Total', h.due || usd)}</div></div><div class="dock"><button class="btn soft" id="cta">Clear this test order</button></div>`;
+      root.innerHTML = `<div class="screen slim enter"><div class="head"><h1>Your order is in</h1><p class="sub">This was a test. Nothing was charged and nothing was sent. In the finished app, ${esc(X.first)} gets your clips and emails you the reel.</p></div><div class="group">${line('Player', h.name)}${line('Title slide', [h.position, G.klass(h), h.team].filter(Boolean).join(', '))}${line('Outro contact', h.contact || h.coachContact)}${line('How to spot you', h.spot)}${line('Clips', h.got || '')}${line('Email', h.email)}${h.link ? line('Link', h.link) : ''}${line('Total', h.due || usd)}</div></div><div class="dock"><button class="btn soft" id="cta">Clear this test order</button></div>`;
       $('#cta', root).onclick = () => { h.files.forEach((q) => DB.del(q.id)); DB.del('hpic'); P.hire = blankHire(); saveNow(); go('expert'); }; return;
     }
     if (!h.name && i.first) { h.name = `${i.first} ${i.last}`.trim(); h.position = h.position || i.position; h.year = h.year || i.year; h.team = h.team || i.team; h.coach = h.coach || i.coach; h.coachContact = h.coachContact || i.contact; h.gpa = h.gpa || i.gpa; const st = i.stats.filter((q) => q.n && q.l).map((q) => ({ ...q })); if (st.length) h.stats = st; }
-    const y = new Date().getFullYear(), row = (k, label, a) => `<label class="f"><span>${label}</span><input data-k="${k}" value="${esc(h[k])}" ${a}></label>`, pick = (k, label, o) => `<label class="f"><span>${label}</span><select data-k="${k}"><option value="">Choose</option>${o.map((q) => `<option ${String(q) === String(h[k]) ? 'selected' : ''}>${q}</option>`).join('')}</select></label>`;
+    // Everything the profile already knows is filled in, unless they typed something else here.
+    { const q = P.mail.mine.pro || {}; h.year = h.year || i.year; ['height', 'weight', 'foot'].forEach((k) => (h[k] = h[k] || (window.Check[k] && q[k] && !window.Check[k](q[k]) ? '' : q[k]) || '')); } h.college = i.college || '';
+    const row = (k, label, a) => `<label class="f"><span>${label}</span><input data-k="${k}" value="${esc(h[k])}" ${a}></label>`, pick = (k, label, o) => `<label class="f"><span>${label}</span><select data-k="${k}"><option value="">Choose</option>${o.map((q) => `<option ${String(q) === String(h[k]) ? 'selected' : ''}>${q}</option>`).join('')}</select></label>`;
     root.innerHTML = `<div class="screen slim enter"><div class="head"><h1>Tell ${esc(X.first)} about you</h1><p class="sub">This is everything needed to make your reel, title slide and outro.</p></div><div class="panel">
       <section><div class="lab">Your clips<span id="fs"></span></div><label class="add up1 file" id="drop">${ic('plus')}<span>Upload clips</span><small>${X.maxClips} included, then ${each} each</small><input type="file" accept="video/*,.mov,.mp4,.m4v" multiple aria-label="Upload clips"></label><div class="group ups" id="fl"></div>
         <div class="group ups">${mine.length ? `<label class="f sw1"><span>Send the ${mine.length} clip${mine.length > 1 ? 's' : ''} you added here</span><input type="checkbox" role="switch" id="uc" ${h.useClips ? 'checked' : ''}></label>` : ''}${row('link', 'Or a link', 'type="url" inputmode="url" autocapitalize="off" placeholder="Drive, Hudl or Veo" maxlength="400"')}${row('linkN', 'Clips in link', `type="number" inputmode="numeric" min="1" max="${X.topClips}" placeholder="How many"`)}${row('spot', 'Find me by', 'placeholder="White 14" maxlength="60" aria-label="Jersey color and number"')}</div><p class="note">Find me by is your jersey color and number. If you use a link, make sure anyone can open it. <button class="text" id="ht" type="button">How to organize your clips</button></p></section>
-      <section><div class="lab">Title slide</div><div class="group"><div class="photo"><div class="av" id="pv"></div><div><div class="btn soft file"><span id="pt"></span><input type="file" id="pi" accept="image/*" aria-label="Choose a player photo"></div></div></div>${row('name', 'Name', 'autocomplete="name" placeholder="Required" maxlength="48"')}${pick('position', 'Position', POS)}${pick('year', 'Grad year', Array.from({ length: 8 }, (_, n) => y + n))}${row('team', 'Team', 'placeholder="School or club" maxlength="60"')}${row('colors', 'Team colors', 'placeholder="Navy and white" maxlength="40"')}${row('height', 'Height', 'placeholder="5 ft 10" maxlength="16"')}${row('weight', 'Weight', 'placeholder="Optional" maxlength="16"')}${pick('foot', 'Strong foot', ['Right', 'Left', 'Both'])}</div><p class="note">Pick a sharp photo of only you in uniform. The background gets cut out.</p></section>
+      <section><div class="lab">Title slide</div><div class="group"><div class="photo"><div class="av" id="pv"></div><div><div class="btn soft file"><span id="pt"></span><input type="file" id="pi" accept="image/*" aria-label="Choose a player photo"></div></div></div>${row('name', 'Name', 'autocomplete="name" placeholder="Required" maxlength="48"')}${pick('position', 'Position', POS)}${pick('year', h.college ? 'HS grad year' : 'Grad year', gradYears(h.year))}${row('team', 'Team', 'placeholder="School or club" maxlength="60"')}${row('colors', 'Team colors', 'placeholder="Navy and white" maxlength="40"')}${row('height', 'Height', 'placeholder="5 ft 10" maxlength="16"')}${row('weight', 'Weight', 'placeholder="Optional" maxlength="16"')}${pick('foot', 'Strong foot', ['Right', 'Left', 'Both'])}</div><p class="note">Pick a sharp photo of only you in uniform. The background gets cut out.</p></section>
       <section><div class="lab">Stats and honors<span>Up to 4 stats</span></div><div class="group" id="st"></div><div class="group ups">${row('honors', 'Honors', 'placeholder="All State, captain" maxlength="160"')}${row('gpa', 'GPA', 'inputmode="decimal" placeholder="Optional" maxlength="5"')}<label class="f sw1"><span>Show GPA in the video</span><input type="checkbox" role="switch" id="sg" ${h.showGpa ? 'checked' : ''}></label></div></section>
       <section><div class="lab">Outro</div><div class="group">${row('contact', 'Your contact', 'placeholder="Email, phone or Instagram" maxlength="80"')}${row('coach', 'Coach name', 'placeholder="Optional" maxlength="48"')}${row('coachContact', 'Coach contact', 'placeholder="Email or phone" maxlength="80"')}</div><p class="note">This shows at the end of your video so coaches can reach you. Ask your coach first.</p></section>
       <section><div class="lab">Anything else<span>Optional</span></div><textarea data-k="notes" rows="3" maxlength="600" placeholder="Favorite plays, or what to leave out" aria-label="Anything else">${esc(h.notes)}</textarea></section>
@@ -663,11 +685,12 @@
       if (!h.team) return stop('[data-k=team]', 'Add your school or club');
       if (h.gpa && !window.Check.gpa(h.gpa)) return stop('[data-k=gpa]', 'Type your GPA like 3.5');
       if (h.height && !window.Check.height(h.height)) return stop('[data-k=height]', 'Type your height like 5\'10"');
+      if (h.weight && !window.Check.weight(h.weight)) return stop('[data-k=weight]', 'Type your weight like 150 lb');
       if (!h.contact && !h.coachContact) return stop('[data-k=contact]', 'Add a way for coaches to reach you');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(h.email)) return stop('[data-k=email]', h.email ? 'Check your email address' : 'Add your email');
       if (!h.ok) return stop('#ok1', 'Turn on the last switch to continue');
       save(); if ($('.veil.on')) return;
-      const s = sheet(`<h2>Check your order</h2><div class="who"><div class="av"><img src="${esc(h.pic)}" alt="Your photo"></div><div><b>${esc(h.name)}</b><span class="sub">${esc([h.position, 'Class of ' + h.year].join(', '))}</span></div></div><div class="lines"><div><span>Team</span><b class="cut1">${esc(h.team)}</b></div><div><span>Outro contact</span><b class="cut1">${esc(h.contact || h.coachContact)}</b></div><div><span>Clips</span><b class="cut1">${esc(clips())}</b></div><div><span>Send reel to</span><b class="cut1">${esc(h.email)}</b></div><div><span>Made by ${esc(X.first)}, up to ${X.maxClips} clips</span><b>${usd}</b></div>${extra() ? `<div><span>${extra()} extra clip${extra() > 1 ? 's' : ''} at ${each}</span><b>$${(extra() * X.extraClip).toFixed(2)}</b></div><div><b>Total</b><b>${due()}</b></div>` : ''}<div><span>Payment</span><b>Online</b></div></div><p class="sub">Check the spelling, it goes in your video. This is a test: nothing is charged or sent.</p><button class="btn gold wide">Pay ${due()} online (test)</button>`);   // hiring is only ever paid online, never through the app store
+      const s = sheet(`<h2>Check your order</h2><div class="who"><div class="av"><img src="${esc(h.pic)}" alt="Your photo"></div><div><b>${esc(h.name)}</b><span class="sub">${esc([h.position, G.klass(h)].join(', '))}</span></div></div><div class="lines"><div><span>Team</span><b class="cut1">${esc(h.team)}</b></div><div><span>Outro contact</span><b class="cut1">${esc(h.contact || h.coachContact)}</b></div><div><span>Clips</span><b class="cut1">${esc(clips())}</b></div><div><span>Send reel to</span><b class="cut1">${esc(h.email)}</b></div><div><span>Made by ${esc(X.first)}, up to ${X.maxClips} clips</span><b>${usd}</b></div>${extra() ? `<div><span>${extra()} extra clip${extra() > 1 ? 's' : ''} at ${each}</span><b>$${(extra() * X.extraClip).toFixed(2)}</b></div><div><b>Total</b><b>${due()}</b></div>` : ''}<div><span>Payment</span><b>Online</b></div></div><p class="sub">Check the spelling, it goes in your video. This is a test: nothing is charged or sent.</p><button class="btn gold wide">Pay ${due()} online (test)</button>`);   // hiring is only ever paid online, never through the app store
       $('.btn', s.el).onclick = (e) => { e.target.disabled = true; e.target.textContent = 'Paying'; setTimeout(() => { if (!s.el.isConnected || !$('.veil.on')) return; h.got = clips(); h.due = due(); h.sent = Date.now(); saveNow(); s.close(); show('hire'); }, 700); };
     };
   };
@@ -719,16 +742,18 @@
   /* ---------- details ---------- */
   const TEAM = [['Gold', '#d6ac4e'], ['Red', '#c8202f'], ['Blue', '#1f5fd6'], ['Navy', '#16305f'], ['Green', '#1b8a4b'], ['Purple', '#6b3fc4'], ['White', '#f5f5f2']];
   const POS = ['Goalkeeper', 'Center back', 'Left back', 'Right back', 'Left wing back', 'Right wing back', 'Defensive midfielder', 'Central midfielder', 'Attacking midfielder', 'Left midfielder', 'Right midfielder', 'Left winger', 'Right winger', 'Striker'];
+  // This year and the next seven, plus the year they already saved. A transfer finished high school a while ago.
+  const gradYears = (was) => { const y = new Date().getFullYear(), l = Array.from({ length: 8 }, (_, n) => y + n); return window.Check.year(was) && !l.includes(+was) ? [+was].concat(l).sort((a, b) => a - b) : l; };
   const photos = {}; function photo(info) { if (!info.photo) return null; if (photos.src !== info.photo) { const i = new Image(); i.src = info.photo; photos.src = info.photo; photos.img = i; } return photos.img; }
   // A still from the player's own clips, used far out of focus behind the intro and outro.
   const films = {}; function film(r) { const c = r.clips.find((q) => q.poster && tracked(q)) || r.clips.find((q) => q.poster); if (!c) return null; if (films.src !== c.poster) { const i = new Image(); i.src = c.poster; films.src = c.poster; films.img = i; } return films.img.complete ? films.img : null; }
   screens.details = (root) => {
-    const r = R(), f = r.info, y = new Date().getFullYear();
+    const r = R(), f = r.info;
     const row = (k, label, a) => `<label class="f"><span>${label}</span><input data-k="${k}" value="${esc(f[k])}" ${a || ''}></label>`;
     root.innerHTML = `<div class="screen"><div class="duo enter"><div class="stick"><div class="stage"><canvas role="img" aria-label="Live preview of your intro card"></canvas><div class="grabph" hidden></div><button class="round play" aria-label="Play the intro">${ic('play')}</button></div></div><div class="panel"><h1>About you</h1>
-    <div class="group">${row('first', 'First name', 'autocomplete="given-name" placeholder="Required" maxlength="24"')}${row('last', 'Last name', 'autocomplete="family-name" placeholder="Required" maxlength="24"')}
+    <div class="group">${row('first', 'First name', 'autocomplete="given-name" placeholder="Required" maxlength="30"')}${row('last', 'Last name', 'autocomplete="family-name" placeholder="Required" maxlength="30"')}
     <label class="f"><span>Position</span><select data-k="position"><option value="">Choose</option>${POS.map((p) => `<option ${p === f.position ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
-    <label class="f"><span>Grad year</span><select data-k="year"><option value="">Choose</option>${Array.from({ length: 8 }, (_, i) => y + i).map((q) => `<option ${String(q) === String(f.year) ? 'selected' : ''}>${q}</option>`).join('')}</select></label>${row('team', 'Team', 'placeholder="Club or school" maxlength="40"')}</div>
+    <label class="f"><span>${G.klass(f) === 'Transfer' ? 'HS grad year' : 'Grad year'}</span><select data-k="year"><option value="">Choose</option>${gradYears(f.year).map((q) => `<option ${String(q) === String(f.year) ? 'selected' : ''}>${q}</option>`).join('')}</select></label>${row('team', 'Team', 'placeholder="Club or school" maxlength="40"')}</div>
     <div><div class="lab">Positions on the pitch<span>Optional</span></div><div class="group"><label class="f sw1" id="spw"><span>Show where I play</span><input type="checkbox" role="switch" ${f.showSpots ? 'checked' : ''}></label><div id="spp"></div></div><p class="note">Plays for 3 seconds after your title slide.</p></div>
     <div><div class="group">${row('gpa', 'GPA', 'inputmode="decimal" placeholder="Optional" maxlength="5"')}<label class="f sw1"><span>Show GPA in the video</span><input type="checkbox" role="switch" ${f.showGpa ? 'checked' : ''}></label></div></div>
     <div><div class="lab">Stats<span>Up to 4</span></div><div class="group" id="st"></div></div>
@@ -987,7 +1012,7 @@
   }
   // q = a video from My videos. Without it, this is the moment the export finished.
   function doneSheet(s, blob, q) {
-    const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm', f = R().info, name = `${q ? q.name : `${f.first} ${f.last} highlight reel`}.${ext}`.replace(/[^\w .]/g, '').trim(); let seenUrl = '';
+    const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm', f = R().info, name = `${q ? q.name : `${f.first} ${f.last} highlight reel`}.${ext}`.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}_ .'’-]/gu, '').replace(/ +/g, ' ').trim(); let seenUrl = '';
     if (s) s.close(); const d = sheet(`${q ? `<video controls playsinline preload="metadata" style="display:block;width:100%;aspect-ratio:16/9;border-radius:16px;background:#000" aria-label="Your finished reel"></video><h2 class="mid">${esc(q.name)}</h2>` : `<svg class="check" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25"/><path d="M18 29l7 7 14-15"/></svg><h2 class="mid">Go get recruited</h2><p class="sub mid">Your 1080p video is done. ${Math.max(1, Math.round(blob.size / 1048576))} MB.${cur === 'mine' ? ' You’ll find it in My videos.' : ''}</p>`}<button class="btn gold wide" id="sv">Save video</button><button class="btn soft wide" id="cl">Done</button>${cur === 'mine' ? '<button class="text" id="yt9" style="justify-self:center">Put it on YouTube for coaches</button>' : ''}${q ? '' : window.followHtml()}${q ? '<button class="text" id="dv" style="justify-self:center">Delete this video</button>' : ''}${inClaude() ? '<button class="text" id="cs" style="justify-self:center">Can’t save it?</button>' : ''}`, { onClose: () => seenUrl && setTimeout(() => URL.revokeObjectURL(seenUrl), 1000) });
     if (q) { $('video', d.el).src = seenUrl = URL.createObjectURL(blob); let sure = false; $('#dv', d.el).onclick = (e) => { if (!sure) { sure = true; e.currentTarget.textContent = 'Tap again to delete it for good'; return; } forget(q.k); P.vids = P.vids.filter((x) => x !== q); save(); d.close(); show(screen === 'studio' ? 'studio' : 'videos'); }; }
     $('#cl', d.el).onclick = d.close; if ($('#yt9', d.el)) $('#yt9', d.el).onclick = () => { d.close(); setTimeout(coachApi.howTube, 320); }; if ($('#cs', d.el)) $('#cs', d.el).onclick = () => { d.close(); stuck(blob); };
@@ -1007,7 +1032,7 @@
 
   const checkout = Checkout({ $, $$, esc, ic, sheet, toast, again: known, credit: addThree, reel: () => { cur = 'mine'; go('clips'); toast('You have 3 exports. Let’s make your video.'); }, plan: () => P.mail.mine.plan, has: () => !!(P.mail.mine.plan || P.extra), cancel: () => { P.mail.mine.plan = null; save(); show(screen); } });
   const coachApi = CoachMail({ $, $$, esc, ic, sheet, toast, segHtml, segOn, go, up: (s, p) => (UP[s] = p), save, screens, face: () => { const b = $('#ac'); if (b) b.innerHTML = myPic(); }, info: () => R().info, mail: () => P.mail[cur], boxes: () => [P.mail.mine, P.mail.sample], isSample: () => cur === 'sample', POS, checkout });
-  team = Team({ wipe, price, $, $$, esc, ic, sheet, toast, go, save, screens, coach: coachApi, state: () => P, mine: () => P.mine, use: (k) => (cur = k), tracked, photo, exportsLeft: () => { const n = onPlan() + P.extra; return n ? leftText(n) : ''; } });
+  team = Team({ person: (t) => ask.person(t), wipe, price, $, $$, esc, ic, sheet, toast, go, save, screens, coach: coachApi, state: () => P, mine: () => P.mine, use: (k) => (cur = k), tracked, photo, exportsLeft: () => { const n = onPlan() + P.extra; return n ? leftText(n) : ''; } });
 
   ask = Ask({ $, $$, esc, ic, sheet, toast, state: () => P });
   Flyer({ $, $$, esc, ic, toast, go, save, screens, coach: coachApi, reel: R, photo, mark: G.mark, watermark: G.watermark, paid: paidUp, buy: (then) => checkout((p) => { P.mail.mine.plan = p; save(); then(); }, 'reel', '', then) });
@@ -1067,6 +1092,12 @@
     P.mine.clips.concat(P.sample ? P.sample.clips : []).forEach((c) => { if (!c.sample && !have.includes(c.id) && (c.status === 'ready' || c.why === GONE)) { c.status = 'bad'; c.why = c.moved ? WAIT : GONE; } });
     await window.Cloud.boot({ $, esc, sheet, toast, go, save, store: Hold, state: () => P, load: (o) => Object.assign(P, Mend({ info: blankInfo, reel: blank, mail: blankMail, hire: blankHire })({ ...P, ...o })), clean: async () => { await DB.run('readwrite', (s) => s.clear()).catch(() => {}); Object.assign(P, { mine: blank(), hire: blankHire(), acct: null, vids: [], made: [], extra: 0, won: 0, joined: 0, bought: 0, bg: null, shirts: [], seen: 0, notify: null }); P.mail.mine = blankMail(); here.clear(); Object.keys(urls).forEach((k) => delete urls[k]); window.Cloud.forget(); } }); if (acc) await marks(); if (acc && P.mine.clips.length && !s) cur = 'mine';
     if (!P.sample) { try { P.sample = await makeSample(); } catch (e) { P.sample = blank(); toast('The sample reel couldn’t load'); } }
+    // While they type, the bottom bar stays out of the way. It only comes back once the finger is up and the tap has landed, so it can't slide in under it.
+    { const typed = (n) => !!n && n.matches && n.matches('#view input:not([type=checkbox]):not([type=range]):not([type=file]), #view textarea'); let held = false, tm = 0;
+      const off = () => { clearTimeout(tm); if (!held) tm = setTimeout(() => { if (!typed(document.activeElement)) document.body.classList.remove('typing'); }, 500); };
+      document.addEventListener('focusin', (e) => { if (typed(e.target)) { clearTimeout(tm); document.body.classList.add('typing'); } }); document.addEventListener('focusout', off);
+      document.addEventListener('pointerdown', () => { held = true; clearTimeout(tm); }, true); ['pointerup', 'pointercancel'].forEach((k) => document.addEventListener(k, () => { held = false; off(); }, true));
+      document.addEventListener('input', (e) => { if (e.target.dataset && e.target.dataset.k === 'first') { const s = $('#rail [data-r=account] span'); if (s) s.textContent = team.first() || 'Account'; } }); }
     addEventListener('hashchange', () => {
       if (making()) { if (location.hash !== '#' + screen) { history.pushState(null, '', '#' + screen); toast('Still making your video. Tap Cancel to stop.'); } return; }   // the back button can't lose an export
       if (openTracker) openTracker(() => {}); [...SHEETS].forEach((f) => { try { f(); } catch (e) { console.error(e); } }); $$('.veil').forEach((n) => n.remove()); show(location.hash.slice(1)); });

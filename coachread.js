@@ -96,6 +96,7 @@ window.CoachRead = (function () {
   /* ---------- 3. written to you, or to everyone? ---------- */
   function read(text, f) {
     const x = facts(clean(text).text, f), say = said(x), done = (kind, tag, why, tip) => ({ kind, tag, why: why.filter(Boolean).slice(0, 4), tip, said: say, x });
+    const bad = window.coachSafe && window.coachSafe(text); if (bad) return { kind: 'danger', tag: bad.q, why: [], tip: bad.a, said: [], x };
     if (x.stop) return done('no', 'They want you to stop', [], 'Don’t write to this coach again. It’s not about how you play. Put your time into other schools.');
     if (x.mixup) return done('no', 'You wrote to the wrong school', [], 'It happens. Say sorry once, keep it short, and check the school’s name before you send the next one.');
     if (x.spanish) return done('unsure', 'We only read English for now', [], 'Translate it on your phone, then paste the English here and we’ll help you answer.');

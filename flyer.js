@@ -25,7 +25,7 @@ window.Flyer = function (A) {
       else T(up((f.first || '')[0] || '') + up((f.last || '')[0] || ''), l + w / 2, t + h * 0.62, h * 0.42, F.a, ink, { al: 'center', max: w * 0.7 });
       x.restore();
     };
-    const facts = [['Height', p.height], ['Weight', p.weight], ['Foot', p.foot], ['Class', f.year], f.showGpa ? ['GPA', f.gpa] : 0].filter((q) => q && String(q[1] || '').trim());
+    const facts = [['Height', p.height], ['Weight', p.weight], ['Foot', p.foot], ['Class', Graphics.klass(f).replace('Class of ', '')], f.showGpa ? ['GPA', f.gpa] : 0].filter((q) => q && String(q[1] || '').trim());
     const stats = f.stats.filter((q) => String(q.n).trim() && String(q.l).trim()).slice(0, 4), games = d.games.filter((g) => g.t.trim() || g.w.trim() || g.v.trim()).slice(0, 5);
     const cells = (list, l, t, w, big, ink, dim) => { const s = w / Math.max(list.length, 3); list.forEach((q, i) => { T(q[1], l + i * s, t, big, F.a, ink, { max: s - 50 }); T(up(q[0]), l + i * s, t + 26 + big * 0.5, 66, F.b, dim, { max: s - 50 }); }); };
     const qr = (l, t, s, ink) => {   // returns false when there is no link yet
@@ -39,7 +39,7 @@ window.Flyer = function (A) {
       T('COME WATCH ME PLAY', l, t + 60, 62, F.b, dim, { max: w }); games.forEach((g, i) => { const y = t + 100 + i * rh; x.fillStyle = rule; x.fillRect(l, y, w, 3); T(up(g.t), l, y + rh * 0.7, rh * 0.56, F.b, ink, { max: w * 0.33 }); T(g.v ? 'VS ' + up(g.v) : '', l + w * 0.36, y + rh * 0.7, rh * 0.56, F.b, ink, { max: w * 0.38 }); T(up(g.w), l + w, y + rh * 0.7, rh * 0.56, F.b, dim, { max: w * 0.23, al: 'right' }); });
     };
     const foot = (l, y, w, ink, dim) => { const c = [f.coach && `Coach ${f.coach}`, f.contact].filter(Boolean).join('   '); if (c) { T('CONTACT', l, y - 62, 44, F.b, dim); T(c, l, y, 52, F.i, ink, { max: w }); } };
-    const role = [f.position, f.year && `Class of ${f.year}`].filter(Boolean).join('   ');
+    const role = [f.position, Graphics.klass(f)].filter(Boolean).join('   ');
 
     x.clearRect(0, 0, W, H);
     if (d.look === 'dark') {

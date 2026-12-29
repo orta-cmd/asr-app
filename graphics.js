@@ -60,7 +60,7 @@
     o = o || {}; c.save(); c.fillStyle = fill; c.textAlign = o.align || 'left'; c.textBaseline = 'alphabetic';
     let size = font.size; c.font = font.f(size);
     if ('letterSpacing' in c) c.letterSpacing = (o.space || 0) + 'px';
-    if (o.max) { let w = c.measureText(s).width; if (w > o.max) { size = Math.max(size * 0.35, (size * o.max) / w); c.font = font.f(size); } }
+    if (o.max) { let w = c.measureText(s).width; if (w > o.max) { size = (size * o.max) / w; c.font = font.f(size); } }
     c.globalAlpha *= o.a == null ? 1 : o.a;
     c.fillText(s, x, y); c.restore(); return size;
   }
@@ -167,6 +167,9 @@
   const up = (s) => String(s || '').toUpperCase();
   function rise(c, k, y, h, draw) { if (k <= 0) return; c.save(); c.beginPath(); c.rect(0, y - h, 1920, h * 1.12); c.clip(); c.translate(0, (1 - out(k)) * h); draw(); c.restore(); }
 
+  // A college year means they're transferring, so the year they left high school isn't what coaches look for.
+  const klass = (i) => (/^(19|20)\d\d$/.test(String(i.college || '').trim()) ? 'Transfer' : i.year ? 'Class of ' + i.year : '');
+
   /* ---------- intro ---------- */
   function intro(ctx, W, H, t, info, photo, film) {
     const c = ctx, col = tint(info.color); c.save(); c.scale(W / 1920, H / 1080);
@@ -181,7 +184,7 @@
       c.fillStyle = col; c.fillRect(x, 628, R * out(seg(u, 0.7, 1.3)), 5);
       const a = out(seg(u, 0.95, 1.4));
       text(c, info.team || '', x, 708 + 18 * (1 - a), C(56), '#f5f5f2', { a, max: 680 });
-      text(c, info.year ? 'Class of ' + info.year : '', x + R, 708 + 18 * (1 - a), C(46), '#b9b6ad', { a, align: 'right' });
+      text(c, klass(info), x + R, 708 + 18 * (1 - a), C(46), '#b9b6ad', { a, align: 'right' });
       const st = stats(info), n = st.length, gw = 20, tw = n ? (R - gw * (Math.max(n, 3) - 1)) / Math.max(n, 3) : 0;
       st.forEach((s, i) => {
         const k = out(seg(u, 1.2 + i * 0.09, 1.65 + i * 0.09)), sx = x + i * (tw + gw), sy = 772 + 26 * (1 - k);
@@ -194,7 +197,7 @@
       c.save(); c.translate(960, 540); c.scale(z, z); c.translate(-960, -540);
       text(c, 'ALL STAR REELZ PRESENTS', 960, 384, C(44), col, { align: 'center', space: 11, a: k });
       text(c, 'HIGHLIGHT REEL', 960, 632, A(236), '#f5f5f2', { align: 'center', a: k, max: 1500 });
-      text(c, [info.first + ' ' + info.last, info.team, info.year && 'Class of ' + info.year].filter(Boolean).join('   |   '), 960, 734, C(46), '#b9b6ad', { align: 'center', a: k, max: 1400 });
+      text(c, [info.first + ' ' + info.last, info.team, klass(info)].filter(Boolean).join('   |   '), 960, 734, C(46), '#b9b6ad', { align: 'center', a: k, max: 1400 });
       c.restore();
     }
     if (t >= 2) bug(c, 1920, 1080, seg(t, 2.5, 2.9));
@@ -214,7 +217,7 @@
       rise(c, seg(t, 0.25, 0.85), 376, 160, () => text(c, up(info.first + ' ' + info.last), x, 366, A(142), '#f5f5f2', { max: R }));
       c.fillStyle = col; c.fillRect(x, 418, R * out(seg(t, 0.5, 1.1)), 5);
       const a = out(seg(t, 0.7, 1.2));
-      text(c, [info.team, info.year && 'Class of ' + info.year].filter(Boolean).join('   |   '), x, 496, C(50), '#f5f5f2', { a, max: R });
+      text(c, [info.team, klass(info)].filter(Boolean).join('   |   '), x, 496, C(50), '#f5f5f2', { a, max: R });
       if (info.coach || info.contact) {
         const b = out(seg(t, 0.95, 1.45));
         text(c, 'COACH CONTACT', x, 664, C(36), col, { space: 5, a: b });
@@ -345,5 +348,5 @@
     const g = clip.gap == null ? (style.gap == null ? 0.45 : style.gap) : clip.gap;
     c.save(); c.beginPath(); c.rect(ox, oy, w, h); c.clip(); c.translate(ox, oy); marker(c, w, h, p, style, clip.track.h, g * (1 - e.near)); c.restore();
   }
-  window.Graphics = { INTRO, OUTRO, SPOTS, FORMS, formOf, spots, spotsOf, bug, intro, outro, marker, watermark, frame, clipFrame, tint, lum, mark };
+  window.Graphics = { INTRO, OUTRO, SPOTS, FORMS, formOf, spots, spotsOf, bug, intro, outro, marker, watermark, frame, klass, clipFrame, tint, lum, mark };
 })();

@@ -3,7 +3,8 @@
 /* What counts as a real grad year, GPA and height. Used wherever a player types one. */
 window.Check = {
   num: (v) => { const p = String(v).replace(',', '.').replace(/[^\d.]/g, '').split('.'); return (p.length > 1 ? p[0] + '.' + p.slice(1).join('') : p[0]).slice(0, 5); },
-  year: (v) => /^\d{4}$/.test(String(v).trim()) && +v >= 1990 && +v <= new Date().getFullYear() + 8,
+  year: (v) => /^\d{4}$/.test(String(v).trim()) && +v >= new Date().getFullYear() - 10 && +v <= new Date().getFullYear() + 8,   // far enough back for a transfer
+  weight: (v) => { const m = /^(\d{2,3})(?:\.\d+)?\s*(lbs?\.?|pounds?|kgs?\.?|kilos?)?$/i.exec(String(v).trim()), k = m && /^k/i.test(m[2] || ''); return !!m && +m[1] >= (k ? 30 : 60) && +m[1] <= (k ? 180 : 400); },
   gpa: (v) => /^\d?(\.\d{1,3})?$/.test(String(v).trim()) && +v > 0 && +v <= 6,   // some schools weight past 5
   height: (v) => /^(?:[3-7]\s*(?:'|’|′|ft\.?|feet|foot|-|\.)?\s*(?:1[01]|\d)?(?:\.\d+|\s?½)?\s*(?:"|“|”|″|''|’’|in\.?|inch(?:es)?)?|[4-8]\d\s*(?:"|”|in\.?|inch(?:es)?)|(?:1[2-9]\d|2[0-2]\d)\s*(?:cm)?|[12][.,]\d{1,2}\s*m)$/i.test(String(v).trim())
 };
@@ -20,6 +21,7 @@ window.Mend = function (blank) {
     const b = blank.info(), o = obj(v), r = like(b, o); r.photo = pic(o.photo); r.orig = pic(o.orig); r.stats = stats(o.stats, b.stats); r.color = hex(o.color, b.color); r.pz = num(o.pz, 60, 400, 100); r.px = num(o.px, -100, 100, 0); r.py = num(o.py, -100, 100, 0);
     if (!Graphics.FORMS[r.form] || !Object.prototype.hasOwnProperty.call(Graphics.FORMS, r.form)) r.form = b.form; r.spots = arr(o.spots).filter((s) => typeof s === 'string'); r.also = arr(o.also).filter((s) => typeof s === 'string' && s).map((s) => s.slice(0, 30)).slice(0, 2); r.college = /^(19|20)\d\d$/.test(r.college) ? r.college : ''; if (r.gpa && !window.Check.gpa(r.gpa)) r.gpa = ''; return r;
   }
+  const three1 = (l) => arr(l).filter((k) => Array.isArray(k) && k.length === 3 && k.every(fin));
   function track(t) {
     if (!t || typeof t !== 'object') return null; const three = (l) => arr(l).filter((k) => Array.isArray(k) && k.length >= 3 && k.slice(0, 3).every(fin)), keys = three(t.keys).sort((a, b) => a[0] - b[0]); if (keys.length < 2) return null;
     const r = { ...t, keys, h: num(t.h, 0.002, 2, 0.06), shakeCut: num(t.shakeCut, 0, 1, 0), weak: arr(t.weak).filter((w) => Array.isArray(w) && w.length > 1 && w.every(fin)) }, raw = three(t.raw); if (raw.length) r.raw = raw; else delete r.raw; return r;
@@ -27,6 +29,7 @@ window.Mend = function (blank) {
   function clip(c) {
     if (!c || typeof c !== 'object') return null; const id = str(c.id, 80), status = ['ready', 'bad', 'busy'].includes(c.status) ? c.status : 'bad', dur = num(c.dur, 0.1, 36000, 0); if (!id || (!dur && status === 'ready')) return null;
     const r = { ...c, id, status, dur, name: str(c.name, 60) || 'Clip', aspect: num(c.aspect, 0.1, 10, 16 / 9), h: num(c.h, 0.002, 2, 0.06), track: track(c.track) };
+    const hf = obj(c.half), hr = three1(hf.raw); delete r.half; if (fin(hf.t) && fin(hf.h) && Array.isArray(hf.p) && hf.p.length === 2 && hf.p.every(fin) && (hr.length || Array.isArray(hf.fix))) r.half = { raw: hr, h: num(hf.h, 0.002, 2, 0.06), t: num(hf.t, 0, 36000, 0), p: hf.p.map((q) => num(q, 0, 1, 0.5)), rate: [0.25, 0.4, 0.6].includes(hf.rate) ? hf.rate : 0.4, ...(hf.done ? { done: 1 } : {}), ...(Array.isArray(hf.fix) && hf.fix.length === 2 && hf.fix.every(fin) ? { fix: hf.fix, fs: three1(hf.fs) } : {}) };
     delete r.in; delete r.out; if (fin(c.out) && c.out > num(c.in, 0, dur, 0) && c.out <= dur + 1) { r.in = num(c.in, 0, dur, 0); r.out = Math.min(dur, c.out); }
     r.fx = arr(c.fx).filter((f) => f && ['zoom', 'near'].includes(f.k) && fin(f.a) && fin(f.b) && f.b > f.a).map((f) => (f.k === 'zoom' ? { ...f, z: num(f.z, 1, 3, 1.5), s: ['smooth', 'punch', 'push'].includes(f.s) ? f.s : 'smooth' } : f));
     if (c.poster) { r.poster = pic(c.poster); if (!r.poster) delete r.poster; } if (c.why) r.why = str(c.why, 200); if (!fin(c.gap)) delete r.gap; if (!(Array.isArray(c.file) && typeof c.file[0] === 'string')) delete r.file; if (!(Array.isArray(c.see) && c.see.length === 144 && c.see.every(fin))) delete r.see; if ('sample' in c && !/^[a-z]+$/.test(c.sample)) return null; return r;
@@ -47,7 +50,7 @@ window.Mend = function (blank) {
     r.chat = arr(o.chat).filter((q) => q && typeof q === 'object' && typeof q.t === 'string' && q.t).slice(-40).map((q) => ({ t: q.t.slice(0, 6000), ...(q.me ? { me: 1 } : {}), ...(q.say ? { say: 1 } : {}), ...(typeof q.h === 'string' ? { h: q.h.slice(0, 200) } : {}), ...(q.k === 'msg' ? { k: 'msg', coach: str(q.coach, 200), school: str(q.school, 200), id: str(q.id, 80), ...(q.ex ? { ex: 1 } : {}) } : {}) }));
     const g = obj(o.goal); r.goal = g.n > 0 && g.n < 1000 && g.at > 0 ? { n: Math.floor(g.n), at: num(g.at, 1, Date.now(), Date.now()) } : null;
     r.pro = o.pro && typeof o.pro === 'object' && !Array.isArray(o.pro) ? like({ height: '', weight: '', foot: '', major: '', home: '', bio: '', sat: '', act: '', showTests: false, num: '', full: '', level: '' }, o.pro) : null;
-    const day = (v) => (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(new Date(v + 'T12:00:00')) ? v : ''), gid = new Set(); r.noGames = o.noGames === true;
+    const day = (v) => (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(new Date(v + 'T12:00:00')) ? v : ''), gid = new Set(); r.noGames = o.noGames === true; if (o.step > 0 && o.step < 9) r.step = Math.floor(o.step); if (r.pro && r.pro.weight.trim() && !window.Check.weight(r.pro.weight)) r.pro.weight = '';
     r.games = Array.isArray(o.games) ? o.games.filter((q) => q && typeof q === 'object' && day(q.d) && str(q.n, 60).trim()).slice(0, 100).map((q, i) => { let id = str(q.id, 40) || 'g' + i; while (gid.has(id)) id += 'x'; gid.add(id); return { id, k: q.k === 'event' ? 'event' : 'game', d: q.d, e: day(q.e) >= q.d ? q.e : q.d, t: /^([01]\d|2[0-3]):[0-5]\d$/.test(q.t) ? q.t : '', n: str(q.n, 60).trim(), w: str(q.w, 90) }; }) : null; return r;
   }
   function acct(v) { const a = obj(v), at = num(a.at, 1, 9e15, Date.now()), email = str(a.email, 200), parent = str(a.parent, 200); return email && (parent || a.adult) ? { ...a, name: str(a.name, 60), email, parent, adult: a.adult ? 1 : 0, pin: num(a.pin, 0, 9e15, 0), pname: str(a.pname, 60), at, in: a.in ? 1 : 0, tour: a.tour ? 1 : 0, view: a.view === 'parent' && parent ? 'parent' : '', nudge: str(a.nudge, 200), from: str(a.from, 20), code: /^[a-z0-9]{8}$/.test(a.code) ? a.code : '' } : null; }

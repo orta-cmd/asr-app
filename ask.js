@@ -18,18 +18,18 @@ window.Ask = function (A) {
   const PERSON = /\b(human|person|agent|representative|rep|someone|somebody|refund|charged twice|talk to|speak to|call me|support)\b/i;
   let talk = [];   // this visit only
 
-  function open(now) {
+  function open(now, msg) {
     const s = sheet('<div id="ak"></div>', { onClose: () => place(now) }), box = $('#ak', s.el); b.hidden = true;
     const chat = () => {
       const ideas = talk.length ? [] : (START[now] || ['How long should my reel be?', 'How much does a video cost?']);
-      box.innerHTML = `<h2>Need a hand?</h2><div class="akl" role="log" aria-live="polite"><div class="bub"><p>Ask me anything about the app.</p></div>${talk.map((m) => `<div class="bub ${m.me ? 'me' : ''}">${m.h ? `<b>${esc(m.h)}</b>` : ''}<p>${esc(m.t)}</p></div>${m.more ? `<div class="akq">${m.more.map((q) => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}`).join('')}</div>${ideas.length ? `<div class="akq">${ideas.map((q) => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}<form class="row1 akf"><textarea rows="1" maxlength="300" placeholder="Type your question" aria-label="Your question"></textarea><button class="round go1" aria-label="Ask">${ic('up')}</button></form><button class="text" id="pp">Talk to a person</button>`;
+      box.innerHTML = `<h2>Need a hand?</h2><div class="akl" role="log" aria-live="polite"><div class="bub"><p>Ask me anything about the app.</p></div>${talk.map((m) => `<div class="bub ${m.me ? 'me' : ''}">${m.h ? `<b>${esc(m.h)}</b>` : ''}<p>${esc(m.t)}</p>${m.sos ? '<button type="button" class="text sos" data-sos>Who can I call?</button>' : ''}</div>${m.more ? `<div class="akq">${m.more.map((q) => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}`).join('')}</div>${ideas.length ? `<div class="akq">${ideas.map((q) => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}<form class="row1 akf"><textarea rows="1" maxlength="300" placeholder="Type your question" aria-label="Your question"></textarea><button class="round go1" aria-label="Ask">${ic('up')}</button></form><div class="akb"><button class="text" id="pp">Talk to a person</button><button class="text" data-sos>Need help now?</button></div>`;
       const l = $('.akl', box); l.scrollTop = l.scrollHeight; const tx = $('textarea', box); tx.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); say(tx.value); } };
-      $('form', box).onsubmit = (e) => { e.preventDefault(); say(tx.value); }; $$('[data-q]', box).forEach((n) => (n.onclick = () => say(n.dataset.q))); $('#pp', box).onclick = () => form('');
+      $('form', box).onsubmit = (e) => { e.preventDefault(); say(tx.value); }; $$('[data-q]', box).forEach((n) => (n.onclick = () => say(n.dataset.q))); $('#pp', box).onclick = () => form(''); $$('[data-sos]', box).forEach((n) => (n.onclick = () => window.helpNow(sheet)));
     };
     const say = async (t) => {
       t = t.trim(); if (!t) return; talk.forEach((m) => delete m.more); talk.push({ me: 1, t }); talk = talk.slice(-30);
-      const exact = ALL.find((r) => r.q === t), hit = exact ? [exact] : find(t), safe = !exact && window.safeTalk(t, 1);
-      if (safe) { talk.push({ t: safe.a }); return chat(); }   // safety first, the same answers as the advice chat
+      const exact = ALL.find((r) => r.q === t), hit = exact ? [exact] : find(t), safe = !exact && window.safeAny(t, 1);
+      if (safe) { talk.push({ t: safe.a, sos: 1 }); return chat(); }   // safety first, the same answers as the advice chat
       if (PERSON.test(t) && !exact) { talk.push({ t: 'Sure. Leave a message and a real person will get back to you by email.' }); chat(); return form(t); }
       let ai = ''; if (!exact && window.AI && window.AI.help) try { ai = await window.AI.help(t); } catch (e) { /* use the help page */ }
       if (ai) talk.push({ t: String(ai).slice(0, 1200) });
@@ -45,7 +45,7 @@ window.Ask = function (A) {
         box.innerHTML = `<h2>This is where it sends</h2><div class="test"><b>Test mode.</b> Your message didn’t go anywhere yet. Once the app is live, a real person gets it and emails you back.</div><button class="btn gold wide" id="ok7">Done</button>`; $('#ok7', box).onclick = s.close;
       };
     };
-    chat();
+    if (msg == null) chat(); else form(msg);
   }
 
   const b = document.createElement('button'); b.id = 'ask'; b.setAttribute('aria-label', 'Help'); b.textContent = '?'; b.hidden = true; document.body.append(b);
@@ -53,5 +53,5 @@ window.Ask = function (A) {
   // It sits beside the page title, so it never covers anything. On a computer it's in the side menu instead.
   function place(name) { at = name; const h = $('#view .head'); b.hidden = HIDE.includes(name) || !h || document.body.classList.contains('bench') || (name === 'home' && !(state().acct && state().acct.in)); if (!b.hidden) h.append(b); else document.body.append(b); }
   new MutationObserver(() => { if (!b.isConnected && at) place(at); }).observe($('#view'), { childList: true });
-  return { place, find, open: () => open(at) };
+  return { place, find, open: () => open(at), person: (t) => open(at, t || '') };
 };
